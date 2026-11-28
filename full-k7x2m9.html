@@ -2740,7 +2740,7 @@ authP.then(async function(){
   var activeRoomReload=navType==="reload"&&sget("room");
   var refreshBtn=document.createElement("button");refreshBtn.type="button";refreshBtn.id="roomRefresh";refreshBtn.className="link";refreshBtn.textContent="↻ Обновить";
   var shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.id="roomShareAgain";shareBtn.className="link";shareBtn.textContent="Поделиться";
-  var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);if(topbar){var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions)}if(bar){bar.style.display="";}
+  var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);if(topbar){var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions);if(bar&&topbar.nextSibling!==bar)topbar.parentNode.insertBefore(bar,topbar.nextSibling)}
   refreshBtn.addEventListener("click",function(){if(ROOM){try{sessionStorage.setItem("naedine_reload_room",ROOM.id)}catch(e){}location.reload()}});
   shareBtn.addEventListener("click",function(){if(ROOM){el("roomCodeValue").textContent=ROOM.id;inviteToRoom()}});
   var originalInvite=inviteToRoom;
@@ -3259,4 +3259,17 @@ answerGuess=async function(choice,button){
  #game .topbar>#back,#game .room-actions button{padding:0 7px!important;font-size:11px!important}
  #game .room-actions{gap:5px!important}
 }
+</style>
+
+<style id="naedine-room-header-layout-correction-v46">
+/* Correct layout: menu/share/refresh share one row; room code is a separate row below. */
+#game .topbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;width:100%!important;margin:0 0 8px!important}
+#game .topbar>#back{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;height:40px!important;min-height:40px!important;padding:0 13px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:#FFF9F5!important;color:var(--sage-dark)!important;font:600 13px/1.1 Manrope,system-ui,sans-serif!important;white-space:nowrap!important;box-shadow:none!important}
+#game .room-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex:1 1 auto!important;min-width:0!important;gap:7px!important}
+#game .room-actions button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;height:40px!important;min-height:40px!important;max-height:40px!important;padding:0 10px!important;margin:0!important;border:1px solid var(--line)!important;border-radius:999px!important;background:#FFF9F5!important;color:var(--sage-dark)!important;font:600 12px/1.1 Manrope,system-ui,sans-serif!important;white-space:nowrap!important;box-shadow:none!important}
+#game #roombar{display:flex!important;flex:0 0 auto!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:8px!important;padding:7px 10px!important;margin:0 0 14px!important;border:1px solid #E7C9D5!important;border-radius:14px!important;background:linear-gradient(135deg,#FFFCFD,#F5E7ED)!important;box-shadow:0 3px 10px rgba(104,65,84,.05)!important;font-size:12px!important}
+#game #roombar[style*="display: none"]{display:none!important}
+#game #roombar b{flex:1 1 auto!important;min-width:0!important;overflow-wrap:anywhere!important;font-size:13px!important;letter-spacing:.025em!important;color:#70485B!important}
+#game #roombar #rcopycode{display:inline-flex!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important;height:30px!important;min-height:30px!important;max-height:30px!important;padding:0 10px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:#FFF9F5!important;color:var(--sage-dark)!important;font:600 10px/1.1 Manrope,system-ui,sans-serif!important;white-space:nowrap!important;box-shadow:none!important}
+@media(max-width:370px){#game .topbar{gap:5px!important}#game .topbar>#back{padding:0 9px!important;font-size:12px!important}#game .room-actions{gap:5px!important}#game .room-actions button{padding:0 6px!important;font-size:10px!important}}
 </style>
