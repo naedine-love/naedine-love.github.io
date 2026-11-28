@@ -30,7 +30,27 @@ service cloud.firestore {
         || (block == 4 && docId == '4_' + uid)
         || (block == 5 && docId == '5_' + uid)
         || (block == 6 && docId == '6_' + uid)
-        || (block == 7 && docId == '7_' + uid);
+        || (block == 7 && docId == '7_' + uid)
+        || (block == 8 && docId == '8_' + uid)
+        || (block == 9 && docId == '9_' + uid)
+        || (block == 10 && docId == '10_' + uid)
+        || (block == 11 && docId == '11_' + uid)
+        || (block == 12 && docId == '12_' + uid)
+        || (block == 13 && docId == '13_' + uid)
+        || (block == 14 && docId == '14_' + uid)
+        || (block == 15 && docId == '15_' + uid);
+    }
+
+    // Temporary testing access: blocks 8–15 are open to both room members.
+    // Blocks 3–7 still require active Telegram access for both participants.
+    function canUseBlock(block) {
+      return block <= 2 || (block >= 8 && block <= 15) || hasTelegramAccess();
+    }
+
+    function canReadBlockForBoth(block, ownerUid) {
+      return block <= 2
+        || (block >= 8 && block <= 15)
+        || (hasTelegramAccess() && hasTelegramAccessFor(ownerUid));
     }
 
     function finished(roomId, blockKey, uid) {
@@ -98,7 +118,7 @@ service cloud.firestore {
         // The owner can read their own answer. The partner can read it only
         // after BOTH players have written their completion record for this block.
         allow get: if isMember(roomId)
-          && (resource.data.block <= 2 || (hasTelegramAccess() && hasTelegramAccessFor(resource.data.uid)))
+          && canReadBlockForBoth(resource.data.block, resource.data.uid)
           && (
             request.auth.uid == resource.data.uid
             || (
@@ -116,8 +136,8 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.block is int
           && request.resource.data.block >= 1
-          && request.resource.data.block <= 7
-          && (request.resource.data.block <= 2 || hasTelegramAccess())
+          && request.resource.data.block <= 15
+          && canUseBlock(request.resource.data.block)
           && validBlockId(answerId, request.resource.data.block, request.auth.uid)
           && request.resource.data.a is map
           && request.resource.data.ts is number
@@ -138,7 +158,7 @@ service cloud.firestore {
           && request.resource.data.lastSeen is number
           && request.resource.data.typing is bool
           && request.resource.data.typingBlock is int
-          && request.resource.data.typingBlock >= 1 && request.resource.data.typingBlock <= 7
+          && request.resource.data.typingBlock >= 1 && request.resource.data.typingBlock <= 15
           && request.resource.data.typingAt is number;
         allow delete: if false;
       }
@@ -151,7 +171,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['uid', 'block', 'count', 'updated'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.block is int
-          && request.resource.data.block >= 1 && request.resource.data.block <= 7
+          && request.resource.data.block >= 1 && request.resource.data.block <= 15
           && (request.resource.data.block <= 2 || hasTelegramAccess())
           && validBlockId(progressId, request.resource.data.block, request.auth.uid)
           && request.resource.data.count is int
