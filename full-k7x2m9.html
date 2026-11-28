@@ -2739,7 +2739,7 @@ authP.then(async function(){
   var navType="";try{navType=performance.getEntriesByType("navigation")[0].type}catch(e){}
   var activeRoomReload=navType==="reload"&&sget("room");
   var refreshBtn=document.createElement("button");refreshBtn.type="button";refreshBtn.id="roomRefresh";refreshBtn.className="link";refreshBtn.textContent="↻ Обновить";
-  var shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.id="roomShareAgain";shareBtn.className="link";shareBtn.textContent="Поделиться комнатой";
+  var shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.id="roomShareAgain";shareBtn.className="link";shareBtn.textContent="Поделиться";
   var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);if(topbar){var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions)}if(bar){bar.style.display="";}
   refreshBtn.addEventListener("click",function(){if(ROOM){try{sessionStorage.setItem("naedine_reload_room",ROOM.id)}catch(e){}location.reload()}});
   shareBtn.addEventListener("click",function(){if(ROOM){el("roomCodeValue").textContent=ROOM.id;inviteToRoom()}});
@@ -3236,4 +3236,27 @@ answerGuess=async function(choice,button){
 #game #roombar b{flex:1 1 auto!important;min-width:0!important;overflow-wrap:anywhere!important;font-size:13px!important;letter-spacing:.025em!important}
 #game #roombar #rcopycode{flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important;height:30px!important;min-height:30px!important;max-height:30px!important;padding:0 10px!important;border-radius:999px!important;font-size:10px!important;white-space:nowrap!important}
 @media(max-width:370px){#game .topbar>#back{padding:0 10px!important;font-size:12px!important}#game .room-actions{gap:5px!important}#game .room-actions button{font-size:10px!important;padding:0 6px!important}}
+</style>
+
+<style id="naedine-room-buttons-match-menu-v45">
+/* All three room navigation actions match the existing «В меню» pill. */
+#game .topbar{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;gap:6px!important}
+#game .topbar>#back,
+#game .room-actions button{
+ box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ height:38px!important;min-height:38px!important;max-height:38px!important;
+ padding:0 10px!important;margin:0!important;border:1px solid var(--line)!important;border-radius:999px!important;
+ background:#FFF9F5!important;color:var(--sage-dark)!important;
+ font:600 12px/1.1 Manrope,system-ui,sans-serif!important;letter-spacing:0!important;
+ text-decoration:none!important;white-space:nowrap!important;box-shadow:none!important;
+}
+#game .topbar>#back{flex:0 0 auto!important;min-width:0!important}
+#game .room-actions{display:flex!important;flex:1 1 auto!important;min-width:0!important;gap:6px!important}
+#game .room-actions button{flex:1 1 0!important;min-width:0!important;width:auto!important;max-width:none!important}
+#game #roombar{flex:1 0 100%!important}
+@media(max-width:360px){
+ #game .topbar{gap:5px!important}
+ #game .topbar>#back,#game .room-actions button{padding:0 7px!important;font-size:11px!important}
+ #game .room-actions{gap:5px!important}
+}
 </style>
