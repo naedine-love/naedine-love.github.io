@@ -2096,9 +2096,9 @@ function chips(){
       }
       if(MODE==="room"){
         var pg=PRG[n]||{};partner=Math.max(partner,Number(pg.partner)||0);
-        progress.textContent="Все вопросы: "+Math.min(mine,partner)+" / "+total+"\nВы: "+mine+" / "+total+" · Партнёр: "+partner+" / "+total;
+        progress.textContent="Вы: "+mine+" / "+total+" · Партнёр: "+partner+" / "+total;
       }else{
-        progress.textContent="Все вопросы: "+Math.min(mine,partner)+" / "+total+"\nВы: "+mine+" / "+total+" · Партнёр: "+partner+" / "+total;
+        progress.textContent="Вы: "+mine+" / "+total+" · Партнёр: "+partner+" / "+total;
       }
     }else{
       progress.textContent=n===16?"Ваши общие правила":"Сохранённые ответы";
