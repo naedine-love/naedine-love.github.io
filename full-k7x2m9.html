@@ -2044,6 +2044,8 @@ function go(d){
   }
   i+=d;draw(d);
 }
+// Public bridge for the navigation controls; go() itself remains inside this app scope.
+window.__naedineGoQuestion=function(direction){go(direction)};
 function blockStats(n){
   var total=B[n]?B[n].length:0,answered=0;
   if(n>=8&&n<=15)total=15;
@@ -2908,10 +2910,7 @@ answerGuess=async function(choice,button){
    finally{button.disabled=false;button.textContent="Добавить свою идею ♡"}
  });
 
-  // Question navigation must be bound inside this IIFE so it can access go().
-  var questionNext=el("next"),questionPrev=el("prev");
-  if(questionNext)questionNext.addEventListener("click",function(e){e.preventDefault();go(1)});
-  if(questionPrev)questionPrev.addEventListener("click",function(e){e.preventDefault();go(-1)});
+  // Navigation is delegated from document capture below, through the public bridge.
 })();
 </script>
 
@@ -3209,27 +3208,19 @@ answerGuess=async function(choice,button){
 }
 </style>
 
-<script id="naedine-question-navigation-fix-v1">
+<script id="naedine-question-navigation-fix-v2">
 (function(){
-  function bindQuestionNavigation(){
-    var next=document.getElementById("next");
-    var prev=document.getElementById("prev");
-    if(next && !next.dataset.naedineNavBound){
-      next.dataset.naedineNavBound="1";
-      next.addEventListener("click",function(e){
-        e.preventDefault();
-        if(typeof go==="function") go(1);
-      });
-    }
-    if(prev && !prev.dataset.naedineNavBound){
-      prev.dataset.naedineNavBound="1";
-      prev.addEventListener("click",function(e){
-        e.preventDefault();
-        if(typeof go==="function") go(-1);
-      });
-    }
-  }
-  bindQuestionNavigation();
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",bindQuestionNavigation,{once:true});
+  if(window.__naedineNavigationCaptureBound)return;
+  window.__naedineNavigationCaptureBound=true;
+  document.addEventListener("click",function(e){
+    var button=e.target&&e.target.closest?e.target.closest("#next, #prev"):null;
+    if(!button)return;
+    var direction=button.id==="next"?1:-1;
+    if(typeof window.__naedineGoQuestion!=="function")return;
+    e.preventDefault();
+    e.stopPropagation();
+    if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+    window.__naedineGoQuestion(direction);
+  },true);
 })();
 </script>
