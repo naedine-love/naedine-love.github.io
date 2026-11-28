@@ -455,80 +455,73 @@ app.post("/api/telegram/access", async (req, res) => {
   const user = await firebaseUser(req, res); if (!user) return;
   const deviceKey=String(req.body&&req.body.deviceKey||""),deviceKeyHash=/^[a-f0-9]{64}$/i.test(deviceKey)?sha256(deviceKey):null;
   const roomCode=String(req.body&&req.body.roomCode||"").trim().toUpperCase();
-  try{
+  try {
     const db=admin.firestore();
-    // Fast path: verify the current user's own entitlement first. This avoids
-    // searching all rooms and calling Telegram for unrelated room members.
-    const ownEnt=await entitlementRef(user.uid).get();
-    // A non-shared active entitlement is written only after the bot has verified
-    // this Telegram account's channel membership. Treat it as durable proof:
-    // re-checking getChatMember on every room/device restore can revoke valid
-    // access because Telegram may return a transient or mismatched membership result.
-    if(ownEnt.exists&&ownEnt.data().active===true&&!ownEnt.data().sharedFromRoom){
-      await entitlementRef(user.uid).set({checkedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
-      if(deviceKeyHash)await db.collection("deviceEntitlements").doc(deviceKeyHash).set({uid:user.uid,active:true,channel:CHANNEL_ID,checkedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
-      return res.json({ok:true,access:"subscriber",blocks:questions});
+    let members=[user.uid], roomRef=null;
+    if(roomCode){
+      if(!/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(roomCode))
+        return sendError(res,400,"invalid_room","Проверьте код комнаты.");
+      roomRef=db.collection("rooms").doc(roomCode);
+      const roomSnap=await roomRef.get();
+      if(!roomSnap.exists) return sendError(res,404,"room_not_found","Комната не найдена.");
+      members=Array.isArray(roomSnap.data().members)?roomSnap.data().members.map(String):[];
+      if(!members.includes(user.uid)) return sendError(res,403,"not_room_member","У вас нет доступа к этой комнате.");
+      if(members.length<1||members.length>2) return sendError(res,409,"invalid_room_members","Состав комнаты некорректен.");
     }
-    // A room invite passes the room code so we can inspect exactly that pair
-    // rather than query up to five rooms and re-check irrelevant Telegram users.
-    let roomDocs=[];
-    if(/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(roomCode)){
-      const snap=await db.collection("rooms").doc(roomCode).get();
-      if(snap.exists&&(snap.data().members||[]).includes(user.uid))roomDocs=[snap];
-    }else{
-      // Never inherit a partner grant from an unrelated/previous room.
-      // Shared access is valid only for the exact room supplied by the client.
-      roomDocs=[];
+
+    // Always verify current Telegram membership. Old Firestore/device grants
+    // are not proof of a current subscription and must not keep locks open.
+    async function checkCurrentSubscription(uid) {
+      const linked=await privateTelegramRef(uid).get();
+      const telegramId=String(linked.exists&&linked.data().telegramId||"");
+      if(!telegramId) return {subscribed:false,telegramId:""};
+      return {subscribed:await getMembership(telegramId),telegramId};
     }
-    for(const roomDoc of roomDocs){
-      const members=Array.isArray(roomDoc.data().members)?roomDoc.data().members:[];
-      // A room may contain a stale/duplicate member record after reconnecting.
-      // Keep the invite room as the boundary, but inspect every other actual member.
-      if(members.length<2||!members.includes(user.uid))continue;
-      for(const partnerUid of members.filter(uid=>uid&&uid!==user.uid)){
-        let partnerEnt=await entitlementRef(partnerUid).get();
-        // Legacy recovery: older successful Telegram links may have the private
-        // Telegram profile but no entitlement document. Verify the partner's
-        // actual channel membership before creating the missing entitlement.
-        if(!partnerEnt.exists||partnerEnt.data().active!==true){
-          const partnerTelegram=await privateTelegramRef(partnerUid).get();
-          const telegramId=String(partnerTelegram.exists&&partnerTelegram.data().telegramId||"");
-          if(telegramId){
-            const subscribed=await getMembership(telegramId);
-            if(subscribed){
-              await entitlementRef(partnerUid).set({
-                active:true,channel:CHANNEL_ID,
-                checkedAt:admin.firestore.FieldValue.serverTimestamp()
-              },{merge:true});
-              partnerEnt=await entitlementRef(partnerUid).get();
-            }
-          }
-        }
-        // Only a verified active subscription can unlock the other member.
-        if(!partnerEnt.exists||partnerEnt.data().active!==true)continue;
-        await entitlementRef(user.uid).set({active:true,channel:CHANNEL_ID,sharedFromRoom:roomDoc.id,sharedFromUid:partnerUid,checkedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
-        return res.json({ok:true,access:"couple",blocks:questions});
+
+    const checks=await Promise.all(members.map(uid=>checkCurrentSubscription(uid)));
+    const byUid=new Map(members.map((uid,index)=>[uid,checks[index]]));
+    const own=byUid.get(user.uid)||{subscribed:false,telegramId:""};
+    const subscriberUid=members.find(uid=>(byUid.get(uid)||{}).subscribed===true)||"";
+    const hasRoomAccess=!!subscriberUid;
+
+    // Keep a direct grant only for a member whose own Telegram account is
+    // currently subscribed. The other room member receives a room-scoped grant.
+    for(const uid of members){
+      const ref=entitlementRef(uid);
+      const check=byUid.get(uid)||{subscribed:false};
+      if(check.subscribed){
+        await ref.set({
+          active:true,channel:CHANNEL_ID,checkedAt:admin.firestore.FieldValue.serverTimestamp(),
+          sharedFromRoom:admin.firestore.FieldValue.delete(),
+          sharedFromUid:admin.firestore.FieldValue.delete()
+        },{merge:true});
+      }else if(hasRoomAccess&&uid!==subscriberUid){
+        await ref.set({
+          active:true,channel:CHANNEL_ID,sharedFromRoom:roomCode,
+          sharedFromUid:subscriberUid,checkedAt:admin.firestore.FieldValue.serverTimestamp()
+        },{merge:true});
+      }else{
+        const previous=await ref.get();
+        if(previous.exists&&(!previous.data().sharedFromRoom||previous.data().sharedFromRoom===roomCode||uid===user.uid))
+          await ref.delete();
       }
     }
-    const previous=await entitlementRef(user.uid).get();
-    if(previous.exists&&previous.data().sharedFromRoom)await entitlementRef(user.uid).delete().catch(()=>{});
+
+    if(!hasRoomAccess){
+      if(deviceKeyHash) await db.collection("deviceEntitlements").doc(deviceKeyHash).delete().catch(()=>{});
+      return sendError(res,403,own.telegramId?"not_subscribed":"telegram_not_linked",
+        own.telegramId?"Подписка на канал «Наедине» не найдена.":"Сначала подтвердите подписку через бота.");
+    }
     if(deviceKeyHash){
-      const deviceRef=db.collection("deviceEntitlements").doc(deviceKeyHash),device=await deviceRef.get();
-      // Device entitlement is also created only after successful bot verification.
-      // Keep that verified grant stable instead of querying Telegram on every restore.
-      if(device.exists&&device.data().active===true&&String(device.data().uid||"")===String(user.uid)){
-        await deviceRef.set({checkedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
-        return res.json({ok:true,blocks:questions});
-      }
+      await db.collection("deviceEntitlements").doc(deviceKeyHash).set({
+        uid:user.uid,active:true,channel:CHANNEL_ID,roomCode:roomCode||"",
+        checkedAt:admin.firestore.FieldValue.serverTimestamp()
+      },{merge:true});
     }
-    const linked=await privateTelegramRef(user.uid).get();
-    if(!linked.exists||!linked.data().telegramId){await entitlementRef(user.uid).delete().catch(()=>{});return sendError(res,403,"telegram_not_linked","Сначала подтвердите подписку через бота.");}
-    const telegramId=String(linked.data().telegramId);
-    if(!await getMembership(telegramId)){await entitlementRef(user.uid).delete().catch(()=>{});if(deviceKeyHash)await db.collection("deviceEntitlements").doc(deviceKeyHash).delete().catch(()=>{});return sendError(res,403,"not_subscribed","Подписка на канал «Наедине» не найдена.");}
-    await entitlementRef(user.uid).set({active:true,channel:CHANNEL_ID,checkedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
-    if(deviceKeyHash)await db.collection("deviceEntitlements").doc(deviceKeyHash).set({telegramId,uid:user.uid,active:true,channel:CHANNEL_ID,checkedAt:admin.firestore.FieldValue.serverTimestamp()},{merge:true});
-    return res.json({ok:true,blocks:questions});
-  }catch(error){return sendError(res,error.code==="bot_not_admin"?503:502,error.code||"telegram_api_error",error.message);}
+    return res.json({ok:true,access:own.subscribed?"subscriber":"couple",blocks:questions});
+  } catch(error) {
+    return sendError(res,error.code==="bot_not_admin"?503:502,error.code||"telegram_api_error",error.message);
+  }
 });
 
 const COUPLE_IDEAS = new Set([
