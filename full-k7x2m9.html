@@ -2740,7 +2740,7 @@ authP.then(async function(){
   var activeRoomReload=navType==="reload"&&sget("room");
   var refreshBtn=document.createElement("button");refreshBtn.type="button";refreshBtn.id="roomRefresh";refreshBtn.className="link";refreshBtn.textContent="↻ Обновить";
   var shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.id="roomShareAgain";shareBtn.className="link";shareBtn.textContent="Поделиться комнатой";
-  var bar=el("roombar");if(bar){bar.appendChild(shareBtn);bar.appendChild(refreshBtn)}
+  var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);if(topbar){var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions)}if(bar){bar.style.display="";}
   refreshBtn.addEventListener("click",function(){if(ROOM){try{sessionStorage.setItem("naedine_reload_room",ROOM.id)}catch(e){}location.reload()}});
   shareBtn.addEventListener("click",function(){if(ROOM){el("roomCodeValue").textContent=ROOM.id;inviteToRoom()}});
   var originalInvite=inviteToRoom;
@@ -3224,3 +3224,16 @@ answerGuess=async function(choice,button){
   },true);
 })();
 </script>
+
+<style id="naedine-room-header-compact-v44">
+/* Compact room header: navigation/actions on one line, room code in a slim panel below. */
+#game .topbar{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:wrap!important;gap:8px!important;margin:0 0 14px!important}
+#game .topbar>#back{flex:0 0 auto!important;min-width:0!important;min-height:38px!important;height:38px!important;padding:0 13px!important;font-size:13px!important}
+#game .room-actions{display:flex!important;align-items:center!important;gap:7px!important;flex:1 1 auto!important;min-width:0!important}
+#game .room-actions button{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:1 1 0!important;min-width:0!important;max-width:145px!important;height:38px!important;min-height:38px!important;padding:0 9px!important;border:1px solid #E2BDCE!important;border-radius:999px!important;background:linear-gradient(135deg,#F7E5ED,#EBD3E2)!important;color:#795568!important;font:700 11px/1.1 Manrope,system-ui,sans-serif!important;white-space:nowrap!important;box-shadow:0 2px 7px rgba(145,83,111,.08)!important}
+#game .room-actions #roomShareAgain{background:linear-gradient(135deg,#E7B8CB,#D9A1B8)!important;color:#fff!important;border-color:#D19AB0!important}
+#game #roombar{display:flex!important;flex:1 0 100%!important;width:100%!important;min-width:0!important;align-items:center!important;justify-content:space-between!important;flex-wrap:nowrap!important;gap:8px!important;padding:7px 10px!important;margin:0!important;border:1px solid #E7C9D5!important;border-radius:14px!important;background:linear-gradient(135deg,#FFFCFD,#F5E7ED)!important;box-shadow:0 3px 10px rgba(104,65,84,.05)!important;font-size:12px!important}
+#game #roombar b{flex:1 1 auto!important;min-width:0!important;overflow-wrap:anywhere!important;font-size:13px!important;letter-spacing:.025em!important}
+#game #roombar #rcopycode{flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important;height:30px!important;min-height:30px!important;max-height:30px!important;padding:0 10px!important;border-radius:999px!important;font-size:10px!important;white-space:nowrap!important}
+@media(max-width:370px){#game .topbar>#back{padding:0 10px!important;font-size:12px!important}#game .room-actions{gap:5px!important}#game .room-actions button{font-size:10px!important;padding:0 6px!important}}
+</style>
