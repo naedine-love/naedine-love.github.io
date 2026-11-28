@@ -1,4 +1,4 @@
-const CACHE_NAME = "naedine-pwa-v73-questions-3-7-20261128-v36";
+const CACHE_NAME = "naedine-pwa-v73-test-blocks-8-15-20261128-v37";
 const APP_SHELL = ["/full-k7x2m9.html", "/icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
