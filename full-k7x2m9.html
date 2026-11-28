@@ -2907,6 +2907,11 @@ answerGuess=async function(choice,button){
    catch(err){status.textContent=err.message||"Не удалось сохранить идею."}
    finally{button.disabled=false;button.textContent="Добавить свою идею ♡"}
  });
+
+  // Question navigation must be bound inside this IIFE so it can access go().
+  var questionNext=el("next"),questionPrev=el("prev");
+  if(questionNext)questionNext.addEventListener("click",function(e){e.preventDefault();go(1)});
+  if(questionPrev)questionPrev.addEventListener("click",function(e){e.preventDefault();go(-1)});
 })();
 </script>
 
