@@ -2975,7 +2975,7 @@ answerGuess=async function(choice,button){
     }catch(e){if(e&&e.name!=="AbortError"){try{prompt("Скопируйте приглашение",message)}catch(ignore){}}}
   });}
   var css=document.createElement("style");
-  css.textContent="#game #roomRefresh,#game #roomShareAgain{min-height:31px!important;padding:6px 9px!important;border-radius:12px!important;font-size:.66rem!important;line-height:1.15!important;gap:4px!important;box-shadow:0 2px 7px rgba(145,83,111,.08)!important}#game #roomRefresh{background:linear-gradient(135deg,#F1F7F1,#E5F0E8)!important;color:#4E705E!important;border-color:#D4E5D8!important}#game #roomShareAgain{background:linear-gradient(135deg,#F4DDE8,#E6BED0)!important;color:#795568!important;border-color:#E2BDCE!important}";
+  css.textContent="#game #roomRefresh,#game #roomShareAgain{box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;height:40px!important;min-height:40px!important;max-height:40px!important;padding:0 13px!important;margin:0!important;border:1px solid var(--line)!important;border-radius:999px!important;background:#FFF9F5!important;color:var(--sage-dark)!important;font:600 13px/1.1 Manrope,system-ui,sans-serif!important;letter-spacing:0!important;white-space:nowrap!important;box-shadow:none!important;text-decoration:none!important}";
   document.head.appendChild(css);
 })();
 </script>
@@ -3272,4 +3272,14 @@ answerGuess=async function(choice,button){
 #game #roombar b{flex:1 1 auto!important;min-width:0!important;overflow-wrap:anywhere!important;font-size:13px!important;letter-spacing:.025em!important;color:#70485B!important}
 #game #roombar #rcopycode{display:inline-flex!important;flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:none!important;height:30px!important;min-height:30px!important;max-height:30px!important;padding:0 10px!important;border:1px solid var(--line)!important;border-radius:999px!important;background:#FFF9F5!important;color:var(--sage-dark)!important;font:600 10px/1.1 Manrope,system-ui,sans-serif!important;white-space:nowrap!important;box-shadow:none!important}
 @media(max-width:370px){#game .topbar{gap:5px!important}#game .topbar>#back{padding:0 9px!important;font-size:12px!important}#game .room-actions{gap:5px!important}#game .room-actions button{padding:0 6px!important;font-size:10px!important}}
+</style>
+
+<style id="naedine-room-actions-menu-identical-v47">
+#game .room-actions #roomShareAgain,
+#game .room-actions #roomRefresh{
+ box-sizing:border-box!important;height:40px!important;min-height:40px!important;max-height:40px!important;
+ padding:0 13px!important;border:1px solid var(--line)!important;border-radius:999px!important;
+ background:#FFF9F5!important;color:var(--sage-dark)!important;
+ font:600 13px/1.1 Manrope,system-ui,sans-serif!important;box-shadow:none!important;
+}
 </style>
