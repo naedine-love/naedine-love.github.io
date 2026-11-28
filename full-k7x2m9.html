@@ -3203,3 +3203,28 @@ answerGuess=async function(choice,button){
  #game #roomShareAgain,#game #roomRefresh,#game #rcopycode{flex-basis:calc(50% - 4px)!important;width:calc(50% - 4px)!important;min-width:0!important}
 }
 </style>
+
+<script id="naedine-question-navigation-fix-v1">
+(function(){
+  function bindQuestionNavigation(){
+    var next=document.getElementById("next");
+    var prev=document.getElementById("prev");
+    if(next && !next.dataset.naedineNavBound){
+      next.dataset.naedineNavBound="1";
+      next.addEventListener("click",function(e){
+        e.preventDefault();
+        if(typeof go==="function") go(1);
+      });
+    }
+    if(prev && !prev.dataset.naedineNavBound){
+      prev.dataset.naedineNavBound="1";
+      prev.addEventListener("click",function(e){
+        e.preventDefault();
+        if(typeof go==="function") go(-1);
+      });
+    }
+  }
+  bindQuestionNavigation();
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",bindQuestionNavigation,{once:true});
+})();
+</script>
