@@ -1551,9 +1551,9 @@ try{if(typeof firebase!=="undefined"){
   });
   authP.catch(function(){});
 }}catch(e){}
-/* Warm restore from the last successful entitlement response to avoid a paywall flash.
-   The server revalidates the subscription immediately after Firebase auth. */
-try{var cachedQuestions=JSON.parse(localStorage.getItem("kp_cached_protected_questions")||"null");if(cachedQuestions&&[3,4,5,6,7].every(function(n){return Array.isArray(cachedQuestions[n])&&cachedQuestions[n].length>0})){[3,4,5,6,7].forEach(function(n){B[n]=cachedQuestions[n]});FULL=true;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];updateOverview();chips()}}catch(e){}
+/* Never restore Telegram entitlement from local storage.
+   Protected access is granted only after the server verifies the current subscription. */
+try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}
 function applyTelegramAccess(data){
   var blocks=data&&data.blocks||{};
   [3,4,5,6,7].forEach(function(n){if(Array.isArray(blocks[n])&&blocks[n].length>0)B[n]=blocks[n]});
