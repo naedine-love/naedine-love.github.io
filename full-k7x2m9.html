@@ -1714,7 +1714,7 @@ function listenRoom(){
     PRES={};snap.forEach(function(doc){var d=doc.data();if(d&&d.uid)PRES[d.uid]=d});updatePartnerPresence();
   },onErr));
   unsubs.push(ref.collection("progress").onSnapshot(function(snap){
-    PRG={};snap.forEach(function(doc){var d=doc.data();if(!d||d.block<1||d.block>7)return;var o=PRG[d.block]||(PRG[d.block]={me:0,partner:0});if(d.uid===UID)o.me=d.count||0;else o.partner=d.count||0});
+    PRG={};snap.forEach(function(doc){var d=doc.data();if(!d||d.block<1||d.block>15)return;var o=PRG[d.block]||(PRG[d.block]={me:0,partner:0});if(d.uid===UID)o.me=d.count||0;else o.partner=d.count||0});
     updateLiveTally();if(el("blockRoom").style.display!=="none")chips();
   },onErr));
   unsubs.push(ref.collection("done").onSnapshot(function(snap){
