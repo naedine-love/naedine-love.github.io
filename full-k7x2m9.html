@@ -2277,7 +2277,7 @@ function startCoupleSync(){
   if(coupleSyncTimer){clearInterval(coupleSyncTimer);coupleSyncTimer=null}
   COUPLE_STATE=null;couplePanelOpen="";renderCoupleFeatures();
   syncCoupleData(false);
-  coupleSyncTimer=setInterval(function(){syncCoupleData(true)},45000);
+  coupleSyncTimer=setInterval(function(){syncCoupleData(true);refreshPaidAccess()},45000);
 }
 function syncCoupleData(announce){
   if(!ROOM||MODE!=="room")return Promise.resolve(null);
