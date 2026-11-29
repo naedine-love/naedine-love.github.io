@@ -593,7 +593,7 @@ app.get("/api/purchase/catalog", (_req, res) => {
     currency: "RUB",
     products: [
       { id: "block", price: 99, title: "Один блок", questionCount: 15, freeQuestions: 2 },
-      { id: "bundle", price: 399, title: "Все платные блоки", blocks: [8,9,10,11,12,13,14,15], questionCount: 120, freeQuestionsPerBlock: 2 }
+      { id: "bundle", price: 399, title: "Все 10 платных блоков", blocks: [8,9,10,11,12,13,14,15,16,17], questionCount: 150, freeQuestionsPerBlock: 2 }
     ],
     access: "lifetime",
     sharedWithRoom: true,
@@ -616,10 +616,10 @@ app.post("/api/purchase/order", async (req, res) => {
   }
 
   let product;
-  if (productId === "block" && Number.isInteger(block) && block >= 8 && block <= 15) {
+  if (productId === "block" && Number.isInteger(block) && block >= 8 && block <= 17) {
     product = { productId: "block", block, amount: 99, title: "Один платный блок" };
   } else if (productId === "bundle" && (!req.body.block || block === 0)) {
-    product = { productId: "bundle", block: null, amount: 399, title: "Все платные блоки 8–15" };
+    product = { productId: "bundle", block: null, amount: 399, title: "Все платные блоки 8–17" };
   } else {
     return sendError(res, 400, "invalid_purchase_product", "Выберите блок или пакет из доступных вариантов.");
   }
@@ -734,11 +734,11 @@ app.post("/api/purchase/access", async (req, res) => {
     const snap = await ctx.roomRef.collection("purchaseAccess").doc("current").get();
     const data = snap.exists ? (snap.data() || {}) : {};
     const validBlocks = Array.isArray(data.blocks)
-      ? Array.from(new Set(data.blocks.map(Number).filter(n => Number.isInteger(n) && n >= 8 && n <= 15)))
+      ? Array.from(new Set(data.blocks.map(Number).filter(n => Number.isInteger(n) && n >= 8 && n <= 17)))
       : [];
     const bundleActive = data.bundleActive === true;
     const ownedBlocks = bundleActive
-      ? [8,9,10,11,12,13,14,15]
+      ? [8,9,10,11,12,13,14,15,16,17]
       : validBlocks;
     return res.json({
       ok: true,
