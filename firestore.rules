@@ -146,7 +146,6 @@ service cloud.firestore {
           && request.resource.data.block is int
           && request.resource.data.block >= 1
           && request.resource.data.block <= 15
-          && canUseBlock(request.resource.data.block)
           && validBlockId(answerId, request.resource.data.block, request.auth.uid)
           && request.resource.data.a is map
           && request.resource.data.ts is number
@@ -182,7 +181,6 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.block is int
           && request.resource.data.block >= 1 && request.resource.data.block <= 15
-          && canUseBlock(request.resource.data.block)
           && validBlockId(progressId, request.resource.data.block, request.auth.uid)
           && request.resource.data.count is int
           && request.resource.data.count >= 0 && request.resource.data.count <= 15
@@ -204,7 +202,6 @@ service cloud.firestore {
           && request.resource.data.block is int
           && request.resource.data.block >= 1
           && request.resource.data.block <= 15
-          && canUseBlock(request.resource.data.block)
           && validBlockId(doneId, request.resource.data.block, request.auth.uid)
           && request.resource.data.name is string
           && request.resource.data.ts is number
