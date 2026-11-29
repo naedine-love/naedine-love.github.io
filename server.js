@@ -592,8 +592,9 @@ app.get("/api/purchase/catalog", (_req, res) => {
     ok: true,
     currency: "RUB",
     products: [
-      { id: "block", price: 99, title: "Один блок", questionCount: 15, freeQuestions: 2 },
-      { id: "bundle", price: 399, title: "Все 10 платных блоков", blocks: [8,9,10,11,12,13,14,15,16,17], questionCount: 150, freeQuestionsPerBlock: 2 }
+      { id: "block", price: 99, title: "Один этап основной программы", allowedBlocks: [8,9,10,11,12,13,14,15], questionCount: 15, freeQuestions: 2 },
+      { id: "bundle", price: 399, title: "Основная программа", blocks: [8,9,10,11,12,13,14,15], questionCount: 120, freeQuestionsPerBlock: 2 },
+      { id: "distance", price: 149, title: "Коллекция «На расстоянии»", blocks: [16,17], questionCount: 30, freeQuestionsPerBlock: 2 }
     ],
     access: "lifetime",
     sharedWithRoom: true,
@@ -616,10 +617,12 @@ app.post("/api/purchase/order", async (req, res) => {
   }
 
   let product;
-  if (productId === "block" && Number.isInteger(block) && block >= 8 && block <= 17) {
-    product = { productId: "block", block, amount: 99, title: "Один платный блок" };
+  if (productId === "block" && Number.isInteger(block) && block >= 8 && block <= 15) {
+    product = { productId: "block", block, amount: 99, title: "Один этап основной программы", blocks: [block] };
   } else if (productId === "bundle" && (!req.body.block || block === 0)) {
-    product = { productId: "bundle", block: null, amount: 399, title: "Все платные блоки 8–17" };
+    product = { productId: "bundle", block: null, amount: 399, title: "Основная программа 8–15", blocks: [8,9,10,11,12,13,14,15] };
+  } else if (productId === "distance" && (!req.body.block || block === 0)) {
+    product = { productId: "distance", block: null, amount: 149, title: "Коллекция «На расстоянии» 16–17", blocks: [16,17] };
   } else {
     return sendError(res, 400, "invalid_purchase_product", "Выберите блок или пакет из доступных вариантов.");
   }
@@ -648,6 +651,7 @@ app.post("/api/purchase/order", async (req, res) => {
         createdBy: ctx.user.uid,
         productId: product.productId,
         block: product.block,
+        blocks: product.blocks || (product.block ? [product.block] : []),
         title: product.title,
         amount: product.amount,
         currency: "RUB",
@@ -736,14 +740,20 @@ app.post("/api/purchase/access", async (req, res) => {
     const validBlocks = Array.isArray(data.blocks)
       ? Array.from(new Set(data.blocks.map(Number).filter(n => Number.isInteger(n) && n >= 8 && n <= 17)))
       : [];
-    const bundleActive = data.bundleActive === true;
-    const ownedBlocks = bundleActive
-      ? [8,9,10,11,12,13,14,15,16,17]
-      : validBlocks;
+    const legacyBundleActive = data.bundleActive === true && data.mainBundleActive !== true;
+    const mainBundleActive = data.mainBundleActive === true || legacyBundleActive;
+    const distanceBundleActive = data.distanceBundleActive === true || legacyBundleActive;
+    const ownedBlocks = Array.from(new Set([
+      ...validBlocks,
+      ...(mainBundleActive ? [8,9,10,11,12,13,14,15] : []),
+      ...(distanceBundleActive ? [16,17] : [])
+    ])).sort((a,b) => a-b);
     return res.json({
       ok: true,
       ownedBlocks,
-      bundleActive,
+      bundleActive: mainBundleActive,
+      mainBundleActive,
+      distanceBundleActive,
       lifetime: true,
       sharedWithRoom: true,
       checkoutConfigured: false
