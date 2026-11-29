@@ -1299,6 +1299,22 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 .chip:not(.chip-special) .chip-desc{font-size:.64rem!important;line-height:1.28!important;color:#684456!important;font-weight:500!important;margin-top:-1px!important}
 .chip:not(.chip-special) .chip-progress{border-top:1px solid #E9DEE3!important;padding-top:5px!important;margin-top:3px!important;font-size:.61rem!important;line-height:1.35!important}
 </style>
+
+<style id="naedine-stage-progress-align-v59">
+/* Keep each room block's answer counter on the same bottom baseline,
+   independent of the description length. Grid rows stretch cards equally;
+   auto margin absorbs the remaining space above the counter. */
+.chip:not(.chip-special){
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+}
+.chip:not(.chip-special) .chip-progress{
+  margin-top:auto!important;
+  flex:0 0 auto!important;
+  align-self:stretch!important;
+}
+</style>
 </head>
 <body>
 <main>
