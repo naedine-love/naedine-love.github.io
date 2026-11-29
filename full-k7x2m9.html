@@ -1538,7 +1538,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
     <p class="eyebrow">ПРОДОЛЖЕНИЕ «НАЕДИНЕ»</p>
     <h2 id="purchaseTitle">Выберите доступ</h2>
     <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Один блок · 99 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Полная тема из <span style="color:#9a496f;font-weight:700">15 вопросов</span> для вас двоих. Доступ останется <span style="color:#9a496f;font-weight:700">навсегда</span> ❤️</p></div>
-    <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Все 8 блоков · 399 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Блоки 8–15 — <span style="color:#9a496f;font-weight:700">120 вопросов</span>. <span style="color:#9a496f;font-weight:700">Выгоднее</span>, чем покупать по одному.</p></div>
+    <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Все 10 блоков · 399 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Блоки 8–17 — <span style="color:#9a496f;font-weight:700">150 вопросов</span>. <span style="color:#9a496f;font-weight:700">Выгоднее</span>, чем покупать по одному.</p></div>
     <p class="paywall-note">Покупка будет разовой и постоянной. Доступ откроется обоим участникам комнаты, включая будущие обновления. Подключение оплаты ещё не завершено — списаний сейчас нет.</p>
     <div class="paywall-actions"><button class="btn" id="purchaseClose" type="button">Вернуться к вопросам</button></div>
   </div>
@@ -1563,10 +1563,10 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 var FULL=false;
 var PAID_BLOCKS=[];
 var PAID_BUNDLE=false;
-var BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], CHANNEL_URL="https://t.me/zhenazekaa";
+var BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17], CHANNEL_URL="https://t.me/zhenazekaa";
 var ACCESS_API_URL="https://naedine-telegram-access.onrender.com";
 var pendingProtectedBlock=3;
-var TITLES={"1":"1. Узнаём друг друга ближе","2":"2. Вкусы и любимое","3":"3. Наш общий быт","4":"4. Впечатления и планы","5":"5. Учимся понимать друг друга","6":"6. Нежность и близость","7":"7. Интимная жизнь (18+)","8":"8. Ожидания от отношений","9":"9. Границы и личное пространство","10":"10. Семья, друзья и окружение","11":"11. Деньги и будущее","12":"12. Поддержка и кризисы","13":"13. Доверие и безопасность","14":"14. Благодарность и традиции","15":"15. За закрытой дверью (18+)","16":"Наши договорённости","17":"Все ответы"};
+var TITLES={"1":"1. Узнаём друг друга ближе","2":"2. Вкусы и любимое","3":"3. Наш общий быт","4":"4. Впечатления и планы","5":"5. Учимся понимать друг друга","6":"6. Нежность и близость","7":"7. Интимная жизнь (18+)","8":"8. Ожидания от отношений","9":"9. Границы и личное пространство","10":"10. Семья, друзья и окружение","11":"11. Деньги и будущее","12":"12. Поддержка и кризисы","13":"13. Доверие и безопасность","14":"14. Благодарность и традиции","15":"15. За закрытой дверью (18+)","16":"16. На расстоянии","17":"17. Сквозь стены","18":"Наши договорённости","19":"Все ответы"};
 var DAILY_QUESTIONS=[
 "Какой момент за последнее время заставил тебя почувствовать, что мы — настоящая команда?","Что маленькое я могу сделать сегодня, чтобы ты почувствовал(а) мою заботу?","Какое наше воспоминание ты хотел(а) бы сохранить в отдельной коробочке времени?","В чём мы стали лучше понимать друг друга за последний год?","Какой совместный ритуал ты хотел(а) бы завести?","Когда рядом со мной тебе особенно спокойно?","Какое новое место ты мечтаешь однажды увидеть вместе?","За что ты сегодня мог(ла) бы сказать мне спасибо?","Что из простых вещей делает наши обычные дни особенными?","Какой вечер вдвоём ты назвал(а) бы идеальным прямо сейчас?","Что ты давно хотел(а) мне рассказать, но всё не находил(а) момента?","Как я могу лучше поддерживать тебя в непростые дни?","Какую нашу смешную историю стоит чаще вспоминать?","Чему ты хотел(а) бы научиться вместе со мной?","Какой комплимент от меня тебе особенно приятно слышать?","Что в наших отношениях хочется беречь особенно внимательно?","Какое приключение нам стоит устроить в ближайший месяц?","В какой момент ты понял(а), что можешь мне доверять?","Что нового ты заметил(а) во мне в последнее время?","Как выглядит наше счастливое обычное воскресенье?","Что помогает нам мириться и снова становиться ближе?","Какую мечту одного из нас мы могли бы поддержать уже сейчас?","Какая песня могла бы стать саундтреком нашей истории сегодня?","Что тебе хочется попробовать впервые именно вместе со мной?","Какая моя черта помогает тебе чувствовать себя любимым(ой)?","Что мы можем сделать на этой неделе только ради радости?","Какой небольшой совместный план будет ждать нас с нетерпением?","Что ты хочешь, чтобы мы никогда не переставали делать друг для друга?"
 ];
@@ -1614,7 +1614,9 @@ B[11]=["Что для тебя означает финансовая безоп�
 B[12]=["Какой поддержки ты ждёшь от меня, когда переживаешь стресс?","Какие слова или действия лучше не использовать, когда тебе и так тяжело?","Как мне понять, что тебе сейчас нужны помощь и участие, а не советы?","Как мы можем заботиться друг о друге, когда кто-то из нас болеет?","Как поддерживать карьерные планы и важные решения друг друга, даже если они непростые?","Что тебе помогает восстановиться, когда чувствуешь выгорание?","Как нам перераспределять повседневные дела, если у одного из нас наступил тяжёлый период?","Как дать понять, что разговор нужно ненадолго остановить, чтобы прийти в себя?","Что помогает тебе справляться с тоской по мне, особенно когда мы не рядом?","Какая поддержка нужна тебе, когда ты переживаешь потерю или горе?","Как нам найти баланс, если одному хочется побыть в одиночестве, а другому — быть рядом?","Как часто тебе хотелось бы спрашивать друг друга не только «как дела?», но и о том, что действительно происходит внутри?","По каким признакам ты понимаешь, что отношения переживают кризис?","К кому, кроме меня, ты можешь обратиться за поддержкой, когда она нужна?","Что мы договоримся делать в первую очередь, если кому-то из нас снова станет по-настоящему тяжело?"];
 B[13]=["По каким поступкам ты понимаешь, что человеку можно доверять?","Что способно сильнее всего пошатнуть твоё доверие?","Как тебе хотелось бы, чтобы мы говорили о ревности, когда она появляется?","Какие границы в общении с другими людьми помогают тебе чувствовать себя спокойно в отношениях?","Как ты относишься к дружбе с бывшими партнёрами и какие условия для тебя важны?","Что именно ты считаешь изменой — только физическую близость или что-то ещё?","Как создать между нами атмосферу, в которой можно говорить о неловком без страха осуждения?","Что делать, если одному из нас хочется контролировать другого из-за тревоги или неуверенности?","Что помогло бы тебе восстановить доверие, если кто-то из нас совершил ошибку?","Какие мои слова или действия помогают тебе чувствовать себя рядом со мной в безопасности?","Как ты относишься к обмену паролями и геолокацией: это про близость, удобство или нарушение личных границ?","Что для тебя означает открытость в отношениях и обязательно ли рассказывать друг другу абсолютно всё?","Какой реакции от меня ты ждёшь, если признаёшься, что ревнуешь?","Что о прошлом друг друга нам важно знать, а какие подробности лучше не расспрашивать без необходимости?","Какие небольшие поступки с нашей стороны помогают доверию укрепляться каждый день?"];
 B[14]=["За что в наших отношениях ты особенно благодарен(на) мне?","Какие слова или поступки помогают тебе почувствовать, что тебя ценят?","Какие маленькие ежедневные ритуалы делают наши отношения теплее?","Как нам чаще находить поводы для смеха, лёгкости и совместной игры?","Какую новую традицию ты хотел(а) бы создать именно для нас двоих?","Как тебе приятнее отмечать успехи друг друга — словами, подарком или совместным событием?","Что мы можем придумать для дней, когда всё кажется привычным и немного скучным?","Как часто тебе хотелось бы устраивать свидания, даже если мы уже давно вместе?","Что для тебя романтика — красивые жесты, внимание к мелочам или что-то совсем другое?","Какой момент из нашей истории ты с удовольствием пережил(а) бы ещё раз?","Какая наша общая привычка или ситуация до сих пор вызывает у тебя улыбку?","За какие небольшие вещи нам стоит чаще благодарить друг друга?","Какую общую цель нам было бы интересно поставить на ближайший год?","По каким ощущениям ты понимаешь, что мы действительно хорошо провели время вместе?","Какую простую традицию мы можем начать уже на этой неделе?"];
-B[15]=["Какие позы или варианты близости тебе нравятся больше всего и что именно в них приятно?","Есть ли позы или действия, которые тебе не нравятся или вызывают дискомфорт? Мне важно знать об этом без осуждения.","Как ты относишься к эякуляции на тело партнёра? Какие варианты тебе приятны, а какие точно не подходят?","Нравятся ли тебе откровенные слова во время близости? Какие фразы тебя заводят, а какие лучше не использовать?","Как ты относишься к шлепкам и лёгкому доминированию? Что тебе интересно, а где проходит твоя граница?","Что из нового тебе хотелось бы попробовать вместе, а что ты точно не хочешь?","Нравится ли тебе, когда тебя дразнят и постепенно усиливают возбуждение? Как именно?","Какие виды ласк тебе особенно приятны и какие прикосновения ты хотел(а) бы получать чаще?","Тебе больше нравится, когда я беру инициативу на себя, или когда мы чередуем инициативу?","Как тебе удобнее говорить о своих желаниях прямо во время близости?","Есть ли фантазия или желание, о котором тебе непросто попросить, но ты хотел(а) бы со мной обсудить?","Что тебе хотелось бы повторять чаще, а чему уделять меньше внимания?","Как ты хочешь, чтобы я понял(а), что нужно остановиться или замедлиться? Какой сигнал нам выбрать?","Что для тебя особенно важно сразу после близости: объятия, разговор, нежность или немного личного пространства?","Что из того, о чём мы сегодня поговорили, тебе хотелось бы однажды попробовать — только если обоим будет комфортно?"];var INTRO="Этот блок для взрослых пар. Отвечайте честно и без осуждения.", BRIDGE="Вы уже узнали друг друга лучше. Дальше пойдёт самое интересное: быт, мечты, близость и то, что вы хотите изменить вместе.";
+B[15]=["Какие позы или варианты близости тебе нравятся больше всего и что именно в них приятно?","Есть ли позы или действия, которые тебе не нравятся или вызывают дискомфорт? Мне важно знать об этом без осуждения.","Как ты относишься к эякуляции на тело партнёра? Какие варианты тебе приятны, а какие точно не подходят?","Нравятся ли тебе откровенные слова во время близости? Какие фразы тебя заводят, а какие лучше не использовать?","Как ты относишься к шлепкам и лёгкому доминированию? Что тебе интересно, а где проходит твоя граница?","Что из нового тебе хотелось бы попробовать вместе, а что ты точно не хочешь?","Нравится ли тебе, когда тебя дразнят и постепенно усиливают возбуждение? Как именно?","Какие виды ласк тебе особенно приятны и какие прикосновения ты хотел(а) бы получать чаще?","Тебе больше нравится, когда я беру инициативу на себя, или когда мы чередуем инициативу?","Как тебе удобнее говорить о своих желаниях прямо во время близости?","Есть ли фантазия или желание, о котором тебе непросто попросить, но ты хотел(а) бы со мной обсудить?","Что тебе хотелось бы повторять чаще, а чему уделять меньше внимания?","Как ты хочешь, чтобы я понял(а), что нужно остановиться или замедлиться? Какой сигнал нам выбрать?","Что для тебя особенно важно сразу после близости: объятия, разговор, нежность или немного личного пространства?","Что из того, о чём мы сегодня поговорили, тебе хотелось бы однажды попробовать — только если обоим будет комфортно?"];B[16]=["В какие моменты расстояние ощущается тебе сильнее всего?","Что помогает тебе почувствовать моё присутствие, даже когда нас разделяют километры?","Какого общения тебе сейчас не хватает — коротких сообщений, долгих звонков, голосовых или чего-то другого?","Что из моих повседневных историй тебе особенно приятно узнавать?","Как часто нам обоим комфортно созваниваться, чтобы общение радовало, а не превращалось в обязанность?","Какие маленькие знаки внимания на расстоянии для тебя значат больше всего?","Что мы можем делать одновременно, даже находясь в разных городах?","Как ты предпочитаешь говорить о скучании, чтобы мы чувствовали близость, а не грусть?","Что помогает тебе справляться с ревностью или тревогой, если они возникают из-за расстояния?","Как нам лучше поступать, если один из нас занят и не может ответить сразу?","Каким ты представляешь наш следующий приезд друг к другу?","Как сделать ожидание встречи приятнее и наполнить его маленькими общими планами?","Что нам важно обсудить, чтобы расстояние не мешало нашим общим решениям и планам?","Как мы поймём, что готовы к следующему шагу — жить ближе или вместе?","Какую одну традицию или привычку ты хотел(а) бы создать, чтобы расстояние ощущалось немного меньше?"];
+B[17]=["Чего тебе не хватает больше всего в наших звонках и письмах?","Как нам сделать наши телефонные разговоры ещё более тёплыми и значимыми, несмотря на ограниченное время?","О чём тебе нравится читать в моих письмах больше всего, а о чём хотелось бы узнать подробнее?","Что помогает тебе чувствовать себя ближе ко мне, когда мы не можем увидеться?","Что для тебя самое ценное в наших коротких встречах?","Как мне лучше поддерживать тебя в дни, когда тебе особенно тяжело и одиноко?","Что тебе важно знать о моей жизни «снаружи», чтобы чувствовать себя частью наших отношений?","Какие страхи или тревоги о нас ты обычно держишь в себе, но хотел(а) бы обсудить?","Как мы можем справляться с недопониманием, если связь прерывается или нет возможности долго поговорить?","Какая маленькая деталь (фраза, фото, воспоминание) всегда поднимает тебе настроение?","Как нам сохранять доверие и спокойствие, когда мы так мало знаем о повседневной жизни друг друга?","Что из того, что мы делаем сейчас (в письмах или звонках), тебе хотелось бы сохранить и после того, как мы будем вместе?","О чём ты мечтаешь больше всего, когда думаешь о нашем будущем?","Каким будет наш самый первый день, когда мы сможем быть рядом без ограничений?","Что мы можем делать уже сейчас, чтобы наша связь становилась только крепче, несмотря ни на что?"];
+var INTRO="Этот блок для взрослых пар. Отвечайте честно и без осуждения.", BRIDGE="Вы уже узнали друг друга лучше. Дальше пойдёт самое интересное: быт, мечты, близость и то, что вы хотите изменить вместе.";
 var FB_CFG={apiKey:"AIzaSyCnLhxurSJ8s28GWYcjSjNe_pkgkiwTBrw",authDomain:"koloda-app.firebaseapp.com",projectId:"koloda-app",storageBucket:"koloda-app.firebasestorage.app",messagingSenderId:"886064865472",appId:"1:886064865472:web:b1f53db07c5e22ad744d25"};
 var blk=1, list=[], i=0, MODE=null, MEM={}, hideP={1:false,2:false};
 var db=null, UID=null, ROOM=null, DN={}, REV={}, FETCH={}, PRG={}, PRES={}, unsubs=[], finArmed=false, progressTimers={}, presenceTimer=null, typingTimer=null, isTyping=false;
@@ -1627,7 +1629,7 @@ function sset(k,v){var key=storageKey(k);MEM[key]=v;try{localStorage.setItem(key
 function K(b,id,p){return (MODE==="room"?"R":"a")+b+"_"+id+"_"+p}
 function nmv(p){return sget(p===2?(MODE==="room"?"Rnm2":"nm2"):"nm1")}
 function nmLabel(p){return nmv(p)||(MODE==="room"?(p===1?"Вы":"Партнёр"):"Ответ "+p)}
-function lastBlock(){return 15}
+function lastBlock(){return 17}
 function showPaywall(){el("paywallModal").classList.add("show")}
 function closePaywall(){el("paywallModal").classList.remove("show")}
 el("paywallClose").onclick=closePaywall;
@@ -1666,16 +1668,16 @@ function applyTelegramAccess(data){
   [3,4,5,6,7].forEach(function(n){if(Array.isArray(blocks[n])&&blocks[n].length>0)B[n]=blocks[n]});
   try{localStorage.setItem("kp_cached_protected_questions",JSON.stringify(blocks))}catch(e){}
   if([3,4,5,6,7].some(function(n){return !Array.isArray(B[n])||B[n].length===0}))throw new Error("protected_questions_missing");
-  FULL=true;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+  FULL=true;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
   try{localStorage.setItem("kp_full_access","1")}catch(e){}
   updateOverview();chips();
   if(ROOM&&MODE==="room")syncCoupleData(false);
 }
 function applyPaidAccess(data){
-  PAID_BLOCKS=Array.isArray(data&&data.ownedBlocks)?data.ownedBlocks.map(Number).filter(function(n){return n>=8&&n<=15}):[];
+  PAID_BLOCKS=Array.isArray(data&&data.ownedBlocks)?data.ownedBlocks.map(Number).filter(function(n){return n>=8&&n<=17}):[];
   PAID_BUNDLE=data&&data.bundleActive===true;
   chips();
-  if(blk>=8&&blk<=15&&list.some(function(item){return item.locked}))build();
+  if(blk>=8&&blk<=17&&list.some(function(item){return item.locked}))build();
 }
 function refreshPaidAccess(){
   if(!ROOM||MODE!=="room")return Promise.resolve(null);
@@ -1757,7 +1759,7 @@ function pollTelegramStatus(sessionId,attempt){
   });
 }
 function revokeUnverifiedTelegramAccess(){
-  FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+  FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
   [3,4,5,6,7].forEach(function(n){B[n]=[]});
   try{localStorage.removeItem("kp_cached_protected_questions");localStorage.removeItem("kp_full_access")}catch(e){}
   updateOverview();chips();
@@ -1856,7 +1858,7 @@ function afterSync(){
   updateLiveTally();updatePartnerPresence();
   Object.keys(DN).forEach(function(b){var o=DN[b];if(o.me&&o.partner&&!REV[b]&&!FETCH[b])fetchPartner(+b,o.pname)});
   var t=el("ans").querySelector(".at");if(t&&DN[blk]&&DN[blk].me)t.readOnly=true;
-  if(MODE==="room"){renderFin();updateLiveTally();if(blk===17)renderResults();if(el("blockRoom").style.display!=="none")chips()}
+  if(MODE==="room"){renderFin();updateLiveTally();if(blk===19)renderResults();if(el("blockRoom").style.display!=="none")chips()}
 }
 function answerCount(b){var count=0;B[b].forEach(function(q,id){if(String(sget("R"+b+"_"+id+"_1")||"").trim())count++});return count}
 function publishProgress(b){
@@ -1867,8 +1869,8 @@ function publishProgress(b){
 function scheduleProgress(b){if(MODE!=="room")return;clearTimeout(progressTimers[b]);progressTimers[b]=setTimeout(function(){publishProgress(b)},450)}
 function updateLiveTally(){
   if(!el("liveTally"))return;
-  if(MODE!=="room"||blk>=16){el("liveTally").style.display="none";return}
-  el("liveTally").style.display="";var total=(blk>=8&&blk<=15)?15:B[blk].length,pg=PRG[blk]||{},me=answerCount(blk),partner=pg.partner||0;
+  if(MODE!=="room"||blk>=18){el("liveTally").style.display="none";return}
+  el("liveTally").style.display="";var total=(blk>=8&&blk<=17)?15:B[blk].length,pg=PRG[blk]||{},me=answerCount(blk),partner=pg.partner||0;
   el("myTally").textContent="Вы: "+me+" из "+total;
   el("partnerTally").textContent="Партнёр: "+partner+" из "+total;
   el("tallyNote").textContent=(DN[blk]&&DN[blk].me)?"Вы завершили блок. Ждём, пока партнёр закончит.":"Количество ответов видно обоим, содержание ответов остаётся скрытым до завершения блока.";
@@ -1883,7 +1885,7 @@ function fetchPartner(b,pname){
     el("ans").classList.remove("answer-reveal");void el("ans").offsetWidth;el("ans").classList.add("answer-reveal");
     /* Обновляем открытый экран сразу после получения ответов, без перезагрузки страницы. */
     renderAns();renderFin();
-    if(blk===17)renderResults();
+    if(blk===19)renderResults();
     if(el("blockRoom").style.display!=="none")chips();
     if(blk===b)roomMsg("Ответы партнёра получены. Они доступны в разделе «Результаты».");
   }).catch(function(e){FETCH[b]=false;roomMsg(errText(e))});
@@ -2085,7 +2087,7 @@ document.querySelectorAll('#lobby .results-menu-btn, #lobby #openResults').forEa
 
 /* ---------- карточки ---------- */
 function make(n){
-  var paidLocked=n>=8&&n<=15&&PAID_BLOCKS.indexOf(n)<0;
+  var paidLocked=n>=8&&n<=17&&PAID_BLOCKS.indexOf(n)<0;
   var l=(B[n]||[]).map(function(q,ix){
     if(paidLocked&&ix>=2)return null;
     var a1=String(sget(K(n,ix,1))||"").trim();
@@ -2108,23 +2110,23 @@ function showBlockRoom(){
   el("pact").style.display="none";el("res").style.display="none";
 }
 function openBlock(n){
-  if(n<1||n>17)return;
+  if(n<1||n>19)return;
   if(!FULL&&n>=3&&n<=7){pendingProtectedBlock=n;showPaywall();return}
   blk=n;chips();build();
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function view(){
-  var sec=blk>=16;
+  var sec=blk>=18;
   el("liveTally").style.display=sec?"none":"";
   el("blockRoom").style.display="none";el("questionStage").style.display="";
   el("journeyProgress").style.display=sec?"none":"";
   ["card","count","shuffle"].forEach(function(id){el(id).style.display=sec?"none":""});
   document.querySelectorAll("#questionStage .bar,#questionStage .row").forEach(function(n){n.style.display=sec?"none":""});
-  el("pact").style.display=blk===16?"block":"none";el("res").style.display=blk===17?"block":"none";
-  el("stageName").textContent=blk<=15?TITLES[blk].replace(/^\\d+\\.\\s*/,""):TITLES[blk];
+  el("pact").style.display=blk===18?"block":"none";el("res").style.display=blk===19?"block":"none";
+  el("stageName").textContent=blk<=17?TITLES[blk].replace(/^\\d+\\.\\s*/,""):TITLES[blk];
   if(sec){el("ans").style.display="none";el("fin").style.display="none"}
 }
-function build(){view();if(blk>=16){if(blk===17)renderResults();return}list=make(blk);i=0;draw(0)}
+function build(){view();if(blk>=18){if(blk===19)renderResults();return}list=make(blk);i=0;draw(0)}
 function draw(dir){
   var c=el("card");finArmed=false;
   if(i>=list.length){
@@ -2151,7 +2153,7 @@ function draw(dir){
   var progress=onIntro?0:((atEnd||onBridge||onLocked)?100:((i+1-off)/n*100));
   el("fill").style.width=progress+"%";
   el("count").textContent=atEnd?"Блок пройден":(onBridge?"Блок пройден":(onIntro?"Вступление":(onLocked?"2 вопроса бесплатно":(i+1-off)+" из "+n)));
-  var jp=el("journeyProgress");if(jp){jp.style.display=blk>=16?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
+  var jp=el("journeyProgress");if(jp){jp.style.display=blk>=18?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
   saveJourneyPosition();
   el("prev").disabled=i===0&&blk===1;
   el("next").textContent=onLocked?"Варианты покупки":(atEnd?(blk<lastBlock()?"К следующему блоку":"Сначала"):(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
@@ -2181,12 +2183,12 @@ function go(d){
 window.__naedineGoQuestion=function(direction){go(direction)};
 function blockStats(n){
   var total=B[n]?B[n].length:0,answered=0;
-  if(n>=8&&n<=15)total=15;
+  if(n>=8&&n<=17)total=15;
   for(var id=0;id<Math.min(total,(B[n]||[]).length);id++){
     var a=String(sget(K(n,id,1))||"").trim(),b=String(sget(K(n,id,2))||"").trim();
     if(MODE==="room"?!!a:(!!a&&!!b))answered++;
   }
-  var done=MODE==="room"?!!REV[n]:(total>0&&answered===total&&!(n>=8&&n<=15));
+  var done=MODE==="room"?!!REV[n]:(total>0&&answered===total&&!(n>=8&&n<=17));
   var mine=MODE==="room"&&DN[n]&&DN[n].me,partner=MODE==="room"&&DN[n]&&DN[n].partner;
   return {total:total,answered:answered,done:done,mine:!!mine,partner:!!partner};
 }
@@ -2205,15 +2207,15 @@ function updateOverview(){
 }
 function chips(){
   var w=el("chips");w.innerHTML="";updateOverview();
-  var meta={"1":["🤍","Узнаём друг друга ближе","Характер, детство и мечты"],"2":["☕","Вкусы и любимое","Еда, музыка и хобби"],"3":["🏠","Наш общий быт","Дом, дела и бюджет"],"4":["✈️","Впечатления и планы","Поездки, свидания и цели"],"5":["✨","Учимся понимать друг друга","Ссоры, обиды и примирение"],"6":["❤️","Нежность и близость","Объятия, забота и внимание"],"7":["🔒","Интимная жизнь (18+)","Желания, комфорт и границы"],"8":["🤝","Ожидания от отношений","Роли, правила и ожидания"],"9":["🚪","Границы и личное пространство","Личное время и границы"],"10":["👥","Семья, друзья и окружение","Родные, друзья и гости"],"11":["💰","Деньги и будущее","Бюджет, траты и накопления"],"12":["🛡️","Поддержка и кризисы","Стресс, болезни и выгорание"],"13":["⚖️","Доверие и безопасность","Ревность, доверие и измены"],"14":["🎁","Благодарность и традиции","Ритуалы, свидания и романтика"],"15":["🔥","За закрытой дверью (18+)","Позы, слова и фантазии"],"16":["♧","Наши договорённости","Собираем важное в одно место"],"17":["♥","История наших ответов","Всё, чем вы поделились"]};
-  Array.from({length:15},function(_,i){return i+1}).concat([16,17]).forEach(function(n){
+  var meta={"1":["🤍","Узнаём друг друга ближе","Характер, детство и мечты"],"2":["☕","Вкусы и любимое","Еда, музыка и хобби"],"3":["🏠","Наш общий быт","Дом, дела и бюджет"],"4":["✈️","Впечатления и планы","Поездки, свидания и цели"],"5":["✨","Учимся понимать друг друга","Ссоры, обиды и примирение"],"6":["❤️","Нежность и близость","Объятия, забота и внимание"],"7":["🔒","Интимная жизнь (18+)","Желания, комфорт и границы"],"8":["🤝","Ожидания от отношений","Роли, правила и ожидания"],"9":["🚪","Границы и личное пространство","Личное время и границы"],"10":["👥","Семья, друзья и окружение","Родные, друзья и гости"],"11":["💰","Деньги и будущее","Бюджет, траты и накопления"],"12":["🛡️","Поддержка и кризисы","Стресс, болезни и выгорание"],"13":["⚖️","Доверие и безопасность","Ревность, доверие и измены"],"14":["🎁","Благодарность и традиции","Ритуалы, свидания и романтика"],"15":["🔥","За закрытой дверью (18+)","Позы, слова и фантазии"],"16":["✈️","На расстоянии","Любовь, близость и встречи через километры"],"17":["🔐","Сквозь стены","Письма, звонки и ожидание"],"18":["♧","Наши договорённости","Собираем важное в одно место"],"19":["♥","История наших ответов","Всё, чем вы поделились"]};
+  Array.from({length:17},function(_,i){return i+1}).concat([18,19]).forEach(function(n){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
-    var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=15&&PAID_BLOCKS.indexOf(n)<0;
-    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===16?" chip-special chip-agreements":n===17?" chip-special chip-history":"");
+    var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=17&&PAID_BLOCKS.indexOf(n)<0;
+    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===18?" chip-special chip-agreements":n===19?" chip-special chip-history":"");
     b.setAttribute("aria-pressed",n===blk?"true":"false");
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
     var top=document.createElement("span");top.className="chip-top";
-    var num=document.createElement("span");num.className="chip-number";num.textContent=n<=15?"ЭТАП "+n:"ВАШЕ";
+    var num=document.createElement("span");num.className="chip-number";num.textContent=n<=17?"ЭТАП "+n:"ВАШЕ";
     var ico=document.createElement("span");ico.className="chip-icon";ico.textContent=lockedTelegram?"🔒":(lockedPaid?"₽":m[0]);
     top.appendChild(num);top.appendChild(ico);
     var title=document.createElement("span");title.className="chip-title";var cleanTitle=TITLES[n],dot=cleanTitle.indexOf(". ");if(dot>0&&dot<4)cleanTitle=cleanTitle.slice(dot+2);title.textContent=cleanTitle;
@@ -2221,7 +2223,7 @@ function chips(){
     var st=blockStats(n),status=document.createElement("span");status.className="chip-status"+(st.done?" done":((st.mine||st.partner||st.answered>0)?" wait":""));
     var dotEl=document.createElement("i");dotEl.className="status-dot";status.appendChild(dotEl);
     var progress=document.createElement("span");progress.className="chip-progress";
-    if(n<=15){
+    if(n<=17){
       var total=st.total||15,mine=0,partner=0;
       for(var q=0;q<Math.min(total,(B[n]||[]).length);q++){
         if(String(sget(K(n,q,1))||"").trim())mine++;
@@ -2234,7 +2236,7 @@ function chips(){
         progress.textContent="Вы: "+mine+" / "+total+" · Партнёр: "+partner+" / "+total;
       }
     }else{
-      progress.textContent=n===16?"Ваши общие правила":"Сохранённые ответы";
+      progress.textContent=n===18?"Ваши общие правила":"Сохранённые ответы";
     }
     b.appendChild(top);b.appendChild(title);b.appendChild(desc);b.appendChild(status);b.appendChild(progress);
     b.addEventListener("click",function(){if(lockedTelegram){pendingProtectedBlock=n;showPaywall();return}openBlock(n)});
@@ -2251,7 +2253,7 @@ function updateAnswerSaveStatus(room){
   copy.textContent=!hasValue?"Ваш ответ будет сохранён автоматически":(ok?(room?"Черновик сохранён на этом устройстве · партнёр его не видит":"Ответ сохранён на этом устройстве"):"Не удалось подтвердить сохранение в памяти браузера");
 }
 function renderAns(){
-  var a=el("ans"),ok=blk<=15&&i<list.length&&!list[i].bridge&&!list[i].intro&&!list[i].locked&&MODE;
+  var a=el("ans"),ok=blk<=17&&i<list.length&&!list[i].bridge&&!list[i].intro&&!list[i].locked&&MODE;
   if(!ok){a.style.display="none";a.innerHTML="";return}
   a.style.display="";
   var qid=list[i].id,room=MODE==="room",html='<div class="ansgrid'+(room?' one':'')+'">';
@@ -2287,7 +2289,7 @@ function missingAnswers(block){
 }
 function renderFin(){
   var f=el("fin");
-  if(MODE!=="room"||blk>=16||(blk>=8&&blk<=15)){f.innerHTML="";f.style.display="none";return}
+  if(MODE!=="room"||blk>=18||(blk>=8&&blk<=17)){f.innerHTML="";f.style.display="none";return}
   f.style.display="";f.innerHTML="";f.className="";
   var d=DN[blk]||{},last=list.length-1;if(list[last]&&list[last].bridge)last--;
   var onLast=i>=last;
@@ -2298,10 +2300,10 @@ function renderFin(){
       var allTogether=[1,2,3,4,5,6,7].every(function(n){return !!REV[n]});
       if(allTogether){
         add("p","Вы прошли первые семь тем вместе. Спасибо, что нашли время услышать друг друга. Пусть это тепло останется с вами и за пределами «Наедине» ♡");
-        var b=add("button","Открыть вашу общую историю");b.className="btn main";b.onclick=function(){blk=17;chips();build()};
+        var b=add("button","Открыть вашу общую историю");b.className="btn main";b.onclick=function(){blk=19;chips();build()};
       }else{
         add("p","Вы прошли этот этап вместе ♥ Теперь можно спокойно открыть ответы друг друга.");
-        var b=add("button","Все ответы");b.className="btn main";b.onclick=function(){blk=17;chips();build()};
+        var b=add("button","Все ответы");b.className="btn main";b.onclick=function(){blk=19;chips();build()};
       }
     }else if(d.partner){add("p","Партнёр закончил. Загружаем ответы…")}
     else add("p","♥ Отличная работа! Ваши ответы сохранены и скрыты. Теперь ждём партнёра — как только он завершит блок, ответы откроются здесь автоматически.");
@@ -2922,7 +2924,7 @@ authP.then(async function(){
   renderResults=function(){
     if(MODE==="room"&&!COUPLE_STATE){
       var box=el("reslist");if(box)box.innerHTML='<p class="couple-loading">Загружаем сохранённые ответы…</p>';
-      syncCoupleData(false).then(function(){if(COUPLE_STATE)originalRenderResults();else setTimeout(function(){if(blk===17)renderResults()},900)});
+      syncCoupleData(false).then(function(){if(COUPLE_STATE)originalRenderResults();else setTimeout(function(){if(blk===19)renderResults()},900)});
       return;
     }
     if(MODE==="room"&&COUPLE_STATE&&Array.isArray(COUPLE_STATE.history)){
