@@ -1243,7 +1243,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 .chip[aria-pressed="true"]:after{right:7px!important;bottom:7px!important;font-size:.56rem!important;padding:2px 6px!important}
 @media(min-width:440px){.chip:not(.chip-special){min-height:128px!important}}
 </style>
-</head>
+\n<style id="naedine-paid-visual-tweak-v53">\n/* Paid blocks use a ruble marker; give the price action more breathing room. */\n.chip.paid .chip-icon{background:#F8E8EF!important;color:#A85F7D!important;box-shadow:inset 0 0 0 1px #EBD0DC!important;font-family:Manrope,system-ui,sans-serif!important;font-size:.95rem!important;font-weight:800!important}\n.paid-soon-btn{margin-top:19px!important}\n</style>\n</head>
 <body>
 <main>
 <div id="lobby" class="lobby-screen">
@@ -2117,12 +2117,12 @@ function chips(){
   Array.from({length:15},function(_,i){return i+1}).concat([16,17]).forEach(function(n){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
     var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=15&&PAID_BLOCKS.indexOf(n)<0;
-    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(n===16?" chip-special chip-agreements":n===17?" chip-special chip-history":"");
+    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===16?" chip-special chip-agreements":n===17?" chip-special chip-history":"");
     b.setAttribute("aria-pressed",n===blk?"true":"false");
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
     var top=document.createElement("span");top.className="chip-top";
     var num=document.createElement("span");num.className="chip-number";num.textContent=n<=15?"ЭТАП "+n:"ВАШЕ";
-    var ico=document.createElement("span");ico.className="chip-icon";ico.textContent=lockedTelegram?"🔒":(lockedPaid?"🔐":m[0]);
+    var ico=document.createElement("span");ico.className="chip-icon";ico.textContent=lockedTelegram?"🔒":(lockedPaid?"₽":m[0]);
     top.appendChild(num);top.appendChild(ico);
     var title=document.createElement("span");title.className="chip-title";var cleanTitle=TITLES[n],dot=cleanTitle.indexOf(". ");if(dot>0&&dot<4)cleanTitle=cleanTitle.slice(dot+2);title.textContent=cleanTitle;
     var desc=document.createElement("span");desc.className="chip-desc";desc.textContent=m[2];
