@@ -41,16 +41,25 @@ service cloud.firestore {
         || (block == 15 && docId == '15_' + uid);
     }
 
-    // Temporary testing access: blocks 8–15 are open to both room members.
-    // Blocks 3–7 still require active Telegram access for both participants.
-    function canUseBlock(block) {
-      return block <= 2 || (block >= 8 && block <= 15) || hasTelegramAccess();
+    function hasPaidBlock(roomId, block) {
+      let path = /databases/$(database)/documents/rooms/$(roomId)/purchaseAccess/current;
+      return exists(path)
+        && (
+          get(path).data.bundleActive == true
+          || (get(path).data.blocks is list && block in get(path).data.blocks)
+        );
     }
 
-    function canReadBlockForBoth(block, ownerUid) {
+    function canUseBlock(roomId, block) {
       return block <= 2
-        || (block >= 8 && block <= 15)
-        || (hasTelegramAccess() && hasTelegramAccessFor(ownerUid));
+        || (block >= 3 && block <= 7 && hasTelegramAccess())
+        || (block >= 8 && block <= 15 && hasPaidBlock(roomId, block));
+    }
+
+    function canReadBlockForBoth(roomId, block, ownerUid) {
+      return block <= 2
+        || (block >= 3 && block <= 7 && hasTelegramAccess() && hasTelegramAccessFor(ownerUid))
+        || (block >= 8 && block <= 15 && hasPaidBlock(roomId, block));
     }
 
     function finished(roomId, blockKey, uid) {
@@ -118,7 +127,7 @@ service cloud.firestore {
         // The owner can read their own answer. The partner can read it only
         // after BOTH players have written their completion record for this block.
         allow get: if isMember(roomId)
-          && canReadBlockForBoth(resource.data.block, resource.data.uid)
+          && canReadBlockForBoth(roomId, resource.data.block, resource.data.uid)
           && (
             request.auth.uid == resource.data.uid
             || (
@@ -141,6 +150,7 @@ service cloud.firestore {
           && validBlockId(answerId, request.resource.data.block, request.auth.uid)
           && request.resource.data.a is map
           && request.resource.data.ts is number
+          && canUseBlock(roomId, request.resource.data.block)
           && !finished(roomId, answerId.split('_')[0], request.auth.uid);
 
         allow delete: if false;
@@ -176,6 +186,8 @@ service cloud.firestore {
           && validBlockId(progressId, request.resource.data.block, request.auth.uid)
           && request.resource.data.count is int
           && request.resource.data.count >= 0 && request.resource.data.count <= 15
+          && (canUseBlock(roomId, request.resource.data.block)
+            || (request.resource.data.block >= 8 && request.resource.data.block <= 15 && request.resource.data.count <= 2))
           && request.resource.data.updated is number
           && !finished(roomId, progressId.split('_')[0], request.auth.uid);
         allow delete: if false;
@@ -196,6 +208,7 @@ service cloud.firestore {
           && validBlockId(doneId, request.resource.data.block, request.auth.uid)
           && request.resource.data.name is string
           && request.resource.data.ts is number
+          && canUseBlock(roomId, request.resource.data.block)
           && exists(/databases/$(database)/documents/rooms/$(roomId)/answers/$(doneId))
           && allAnswersPresent(roomId, doneId);
 
