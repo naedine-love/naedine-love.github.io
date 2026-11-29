@@ -585,6 +585,52 @@ async function addCoupleActivity(ctx, fields) {
     readBy: []
   });
 }
+
+/* Каталог разовых покупок. Цены указаны в рублях; платёжный шлюз подключается отдельно. */
+app.get("/api/purchase/catalog", (_req, res) => {
+  return res.json({
+    ok: true,
+    currency: "RUB",
+    products: [
+      { id: "block", price: 99, title: "Один блок", questionCount: 15, freeQuestions: 2 },
+      { id: "bundle", price: 399, title: "Все платные блоки", blocks: [8,9,10,11,12,13,14,15], questionCount: 120, freeQuestionsPerBlock: 2 }
+    ],
+    access: "lifetime",
+    sharedWithRoom: true,
+    futureUpdatesIncluded: true,
+    checkoutConfigured: false
+  });
+});
+
+/* Покупки комнаты доступны только её участникам. Запись выдаёт только сервер после подтверждённого платежа. */
+app.post("/api/purchase/access", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+  try {
+    const snap = await ctx.roomRef.collection("purchaseAccess").doc("current").get();
+    const data = snap.exists ? (snap.data() || {}) : {};
+    const validBlocks = Array.isArray(data.blocks)
+      ? Array.from(new Set(data.blocks.map(Number).filter(n => Number.isInteger(n) && n >= 8 && n <= 15)))
+      : [];
+    const bundleActive = data.bundleActive === true;
+    const ownedBlocks = bundleActive
+      ? [8,9,10,11,12,13,14,15]
+      : validBlocks;
+    return res.json({
+      ok: true,
+      ownedBlocks,
+      bundleActive,
+      lifetime: true,
+      sharedWithRoom: true,
+      checkoutConfigured: false
+    });
+  } catch (error) {
+    console.error("Purchase access lookup failed:", error.message);
+    return sendError(res, 503, "purchase_access_failed", "Не удалось проверить покупки. Попробуйте ещё раз.");
+  }
+});
+
 app.post("/api/couple/sync", async (req, res) => {
   if (!requireFirebaseReady(res)) return;
   const ctx = await coupleContext(req, res);
