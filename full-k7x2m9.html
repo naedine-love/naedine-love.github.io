@@ -1440,6 +1440,17 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
     <p class="paywall-note" id="paywallNote">Откроется наш бот: подпишитесь на канал, нажмите «Я подписался» — и мы автоматически откроем оставшиеся блоки. ❤️</p>
   </div>
 </div>
+<div class="paywall-modal" id="purchaseModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="purchaseTitle">
+  <div class="paywall-card">
+    <div class="paywall-heart">♡</div>
+    <p class="eyebrow">ПРОДОЛЖЕНИЕ «НАЕДИНЕ»</p>
+    <h2 id="purchaseTitle">Выберите доступ</h2>
+    <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Один блок · 99 ₽</b><p>Все 15 вопросов выбранной темы. Первые два доступны бесплатно.</p></div>
+    <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Все 8 блоков · 399 ₽</b><p>Блоки 8–15 — 120 вопросов. Выгоднее, чем покупать по одному.</p></div>
+    <p class="paywall-note">Покупка будет разовой и постоянной. Доступ откроется обоим участникам комнаты, включая будущие обновления. Подключение оплаты ещё не завершено — списаний сейчас нет.</p>
+    <div class="paywall-actions"><button class="btn" id="purchaseClose" type="button">Вернуться к вопросам</button></div>
+  </div>
+</div>
 <div id="installHelp" role="dialog" aria-modal="true" aria-labelledby="installHelpTitle">
   <div class="install-card">
     <h2 id="installHelpTitle">Добавить «Наедине» на экран 💗</h2>
@@ -1458,6 +1469,8 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 var FULL=false;
+var PAID_BLOCKS=[];
+var PAID_BUNDLE=false;
 var BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15], CHANNEL_URL="https://t.me/zhenazekaa";
 var ACCESS_API_URL="https://naedine-telegram-access.onrender.com";
 var pendingProtectedBlock=3;
@@ -1526,6 +1539,8 @@ function lastBlock(){return 15}
 function showPaywall(){el("paywallModal").classList.add("show")}
 function closePaywall(){el("paywallModal").classList.remove("show")}
 el("paywallClose").onclick=closePaywall;
+el("purchaseClose").onclick=closePurchaseModal;
+el("purchaseModal").addEventListener("click",function(e){if(e.target===el("purchaseModal"))closePurchaseModal()});
 el("paywallModal").addEventListener("click",function(e){if(e.target===el("paywallModal"))closePaywall()});
 el("paywallUnlock").onclick=startTelegramBotFlow;
 el("paywallInvite").onclick=function(){
@@ -1563,6 +1578,27 @@ function applyTelegramAccess(data){
   try{localStorage.setItem("kp_full_access","1")}catch(e){}
   updateOverview();chips();
   if(ROOM&&MODE==="room")syncCoupleData(false);
+}
+function applyPaidAccess(data){
+  PAID_BLOCKS=Array.isArray(data&&data.ownedBlocks)?data.ownedBlocks.map(Number).filter(function(n){return n>=8&&n<=15}):[];
+  PAID_BUNDLE=data&&data.bundleActive===true;
+  chips();
+  if(blk>=8&&blk<=15&&list.some(function(item){return item.locked}))build();
+}
+function refreshPaidAccess(){
+  if(!ROOM||MODE!=="room")return Promise.resolve(null);
+  return coupleApi("/api/purchase/access",{roomCode:ROOM.id}).then(function(data){applyPaidAccess(data);return data}).catch(function(error){
+    console.warn("Paid access check failed:",error&&error.code||error);
+    return null;
+  });
+}
+function openPurchaseModal(){
+  var modal=el("purchaseModal");if(!modal)return;
+  modal.classList.add("show");modal.setAttribute("aria-hidden","false");
+}
+function closePurchaseModal(){
+  var modal=el("purchaseModal");if(!modal)return;
+  modal.classList.remove("show");modal.setAttribute("aria-hidden","true");
 }
 function deviceAccessKey(){
   try{
@@ -1841,12 +1877,14 @@ el("roomCodeModal").addEventListener("click",function(e){
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!el("roomCodeModal").hidden)closeRoomCode()});
 
 function enterRoom(code,initialMembers){
+  PAID_BLOCKS=[];PAID_BUNDLE=false;
   var previousRoom=sget("room");
   if(previousRoom)migrateLegacyRoomData(previousRoom);
   if(ROOM&&ROOM.id!==code)writePresence(false);
   ROOM={id:code,members:Array.isArray(initialMembers)?initialMembers.slice():[]};DN={};REV={};FETCH={};sset("room",code);listenRoom();startGame("room",true);startCoupleSync();
   /* После соединения участников сервер повторно проверяет доступ пары. */
   authP.then(restoreTelegramAccess).catch(function(){});
+  refreshPaidAccess();
 }
 el("rcreate").onclick=async function(){
   saveName();roomMsg("Подключаемся к Firebase…");
@@ -1955,7 +1993,9 @@ document.querySelectorAll('#lobby .results-menu-btn, #lobby #openResults').forEa
 
 /* ---------- карточки ---------- */
 function make(n){
+  var paidLocked=n>=8&&n<=15&&PAID_BLOCKS.indexOf(n)<0;
   var l=(B[n]||[]).map(function(q,ix){
+    if(paidLocked&&ix>=2)return null;
     var a1=String(sget(K(n,ix,1))||"").trim();
     var a2=String(sget(K(n,ix,2))||"").trim();
     /* Completed questions stay saved and are skipped in the active queue. */
@@ -1963,10 +2003,11 @@ function make(n){
     return answered?null:{q:q,id:ix};
   }).filter(Boolean);
   if(n===7||n===15)l.unshift({q:INTRO,intro:true});
+  if(paidLocked)l.push({locked:true});
   if(!FULL&&n===2)l.push({q:BRIDGE,bridge:true});
   return l;
 }
-function qcount(){return list.filter(function(d){return !d.bridge&&!d.intro}).length}
+function qcount(){return list.filter(function(d){return !d.bridge&&!d.intro&&!d.locked}).length}
 function showBlockRoom(){
   el("liveTally").style.display="none";
   chips();renderCoupleFeatures();
@@ -1999,8 +2040,8 @@ function draw(dir){
     c.innerHTML='<div class="end"><p class="cat">Блок пройден</p><p class="q">Вы узнали друг о друге чуть больше.</p></div><p class="hint"></p>';
     c.querySelector(".hint").textContent=blk<lastBlock()?endPhrases[(blk-1)%endPhrases.length]:"Спасибо, что провели это время вместе. Пусть ваши разговоры продолжаются ❤️";
   }else if(list[i].locked){
-    c.innerHTML='<div><p class="cat">Полная версия блока</p><p class="q">Первые два вопроса доступны бесплатно</p></div><p class="hint">Остальные 13 вопросов откроются после подключения оплаты. Мы пока не принимаем оплату — вернитесь к этому блоку позже 💗</p><button type="button" class="btn main paid-soon-btn">Полная версия скоро</button>';
-    var paidBtn=c.querySelector(".paid-soon-btn");if(paidBtn)paidBtn.onclick=function(){paidBtn.textContent="Оплата пока не подключена 💗";};
+    c.innerHTML='<div><p class="cat">Продолжение блока</p><p class="q">Первые два вопроса уже доступны</p></div><p class="hint">Остальные 13 вопросов откроются после покупки блока. Доступ будет общим для вас двоих и останется навсегда.</p><button type="button" class="btn main paid-soon-btn">Посмотреть варианты · 99 ₽</button>';
+    var paidBtn=c.querySelector(".paid-soon-btn");if(paidBtn)paidBtn.onclick=openPurchaseModal;
   }else if(list[i].intro){
     c.innerHTML='<div><p class="cat">18+</p><p class="q"></p></div><p class="hint">Любую карточку можно пропустить без объяснений.</p>';
     c.querySelector(".q").textContent=list[i].q;
@@ -2021,7 +2062,7 @@ function draw(dir){
   var jp=el("journeyProgress");if(jp){jp.style.display=blk>=16?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
   saveJourneyPosition();
   el("prev").disabled=i===0&&blk===1;
-  el("next").textContent=onLocked?"Полная версия скоро":(atEnd?(blk<lastBlock()?"К следующему блоку":"Сначала"):(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
+  el("next").textContent=onLocked?"Варианты покупки":(atEnd?(blk<lastBlock()?"К следующему блоку":"Сначала"):(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
   renderAns();renderFin();
   // После смены вопроса прокручиваем к панели «Все блоки», чтобы кнопка оставалась видна.
   requestAnimationFrame(function(){
@@ -2033,7 +2074,7 @@ function draw(dir){
 function go(d){
   if(d<0&&i===0){if(blk===8&&!FULL){blk=2;chips();list=make(blk);i=list.length-1;draw(-1);return}if(blk>1){blk-=1;chips();list=make(blk);i=list.length-1;draw(-1)}return}
   if(d>0&&i>=list.length){if(blk<lastBlock()){blk+=1;chips();build()}else{build()}return}
-  if(d>0&&list[i]&&list[i].locked){var paidNote=el("card").querySelector(".paid-soon-btn");if(paidNote)paidNote.textContent="Оплата пока не подключена 💗";return}
+  if(d>0&&list[i]&&list[i].locked){openPurchaseModal();return}
   if(d>0&&list[i]&&list[i].bridge){pendingProtectedBlock=3;showPaywall();return}
   if(d>0&&i<list.length&&!list[i].bridge&&!list[i].intro){
     var currentId=list[i].id;
@@ -2075,7 +2116,7 @@ function chips(){
   var meta={"1":["♡","Первое впечатление и характер","Узнаём друг друга глубже"],"2":["☕","Вкусы, привычки и радости","То, что делает нас нами"],"3":["⌂","Быт и совместная жизнь","Учимся быть одной командой"],"4":["✈","Мечты и приключения","Планы, поездки и впечатления"],"5":["✦","Разговоры и решения","Учимся слышать друг друга"],"6":["♡","Нежность и близость","О том, что нас сближает"],"7":["☾","Самая личная тема · 18+","Только с комфортом и доверием"],"8":["♧","Роли, ожидания и общая команда","Как мы строим отношения вместе"],"9":["◉","Границы и личное пространство","Свобода, уважение и личное время"],"10":["⌂","Семья, друзья и окружение","Близкие люди и наши общие правила"],"11":["₽","Деньги и будущее","Общие цели и финансовые решения"],"12":["♡","Поддержка и кризисы","Как быть рядом в трудные периоды"],"13":["♡","Доверие и безопасность","Честность, ревность и спокойствие"],"14":["✦","Благодарность и традиции","Радость, ритуалы и совместные моменты"],"15":["☾","За закрытой дверью · 18+","Интимные желания и комфорт"],"16":["♧","Наши договорённости","Собираем важное в одно место"],"17":["♥","История наших ответов","Всё, чем вы поделились"]};
   Array.from({length:15},function(_,i){return i+1}).concat([16,17]).forEach(function(n){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
-    var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=false;
+    var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=15&&PAID_BLOCKS.indexOf(n)<0;
     var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(n===16?" chip-special chip-agreements":n===17?" chip-special chip-history":"");
     b.setAttribute("aria-pressed",n===blk?"true":"false");
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
