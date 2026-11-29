@@ -1,4 +1,4 @@
-const CACHE_NAME = "naedine-pwa-topic-cards-partner-counts-20261128-v43-room-header-v44-menu-style-v45-header-layout-v46-menu-identical-v47-soft-gradient-v48-topics-15-v49-telegram-access-cache-fix-v56-stage-subtitle-plum-clean-css-v57-align-room-card-progress-v58-agreements-match-answers";
+const CACHE_NAME = "naedine-pwa-topic-cards-partner-counts-20261128-v43-room-header-v44-menu-style-v45-header-layout-v46-menu-identical-v47-soft-gradient-v48-topics-15-v49-telegram-access-cache-fix-v56-stage-subtitle-plum-clean-css-v57-align-room-card-progress-v58-agreements-match-answers-v59-distance-stages-16-17-bundle-399";
 const APP_SHELL = ["/full-k7x2m9.html", "/icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
