@@ -2223,7 +2223,7 @@ function chips(){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
     if(n===16){var section=document.createElement("div");section.className="distance-collection-heading";section.innerHTML='<span class="distance-mark">✈️</span><span><b>Отдельная коллекция · На расстоянии</b><small>Два особенных этапа для пар, которые не всегда рядом</small></span><span class="distance-price">149 ₽</span>';w.appendChild(section)}
     var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=17&&PAID_BLOCKS.indexOf(n)<0;
-    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===16||n===17?" chip-distance":"")+(n===18?" chip-special chip-agreements":n===19?" chip-special chip-history":"");
+    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===16||n===17?" chip-distance":"");
     b.setAttribute("aria-pressed",n===blk?"true":"false");
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
     var top=document.createElement("span");top.className="chip-top";
