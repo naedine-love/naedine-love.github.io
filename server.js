@@ -602,6 +602,129 @@ app.get("/api/purchase/catalog", (_req, res) => {
   });
 });
 
+/* Создание серверного заказа. Пока платёжный провайдер не подключён, заказ остаётся без возможности оплаты. */
+app.post("/api/purchase/order", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+
+  const productId = String(req.body && req.body.productId || "");
+  const block = Number(req.body && req.body.block);
+  const idempotencyKey = String(req.body && req.body.idempotencyKey || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(idempotencyKey)) {
+    return sendError(res, 400, "invalid_idempotency_key", "Не удалось безопасно создать заказ. Обновите страницу и попробуйте ещё раз.");
+  }
+
+  let product;
+  if (productId === "block" && Number.isInteger(block) && block >= 8 && block <= 15) {
+    product = { productId: "block", block, amount: 99, title: "Один платный блок" };
+  } else if (productId === "bundle" && (!req.body.block || block === 0)) {
+    product = { productId: "bundle", block: null, amount: 399, title: "Все платные блоки 8–15" };
+  } else {
+    return sendError(res, 400, "invalid_purchase_product", "Выберите блок или пакет из доступных вариантов.");
+  }
+
+  try {
+    const orderId = sha256(ctx.roomCode + ":" + ctx.user.uid + ":" + idempotencyKey).slice(0, 40);
+    const orderRef = ctx.roomRef.collection("purchaseOrders").doc(orderId);
+    let order;
+    let reused = false;
+    await ctx.db.runTransaction(async tx => {
+      const existing = await tx.get(orderRef);
+      if (existing.exists) {
+        const previous = existing.data() || {};
+        if (previous.createdBy !== ctx.user.uid || previous.productId !== product.productId ||
+            Number(previous.block || 0) !== Number(product.block || 0) || Number(previous.amount) !== product.amount) {
+          const conflict = new Error("idempotency_conflict");
+          throw conflict;
+        }
+        order = previous;
+        reused = true;
+        return;
+      }
+      order = {
+        orderId,
+        roomCode: ctx.roomCode,
+        createdBy: ctx.user.uid,
+        productId: product.productId,
+        block: product.block,
+        title: product.title,
+        amount: product.amount,
+        currency: "RUB",
+        status: "awaiting_payment_setup",
+        provider: null,
+        checkoutUrl: null,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        lifetime: true,
+        sharedWithRoom: true,
+        futureUpdatesIncluded: true
+      };
+      tx.create(orderRef, order);
+    });
+    return res.status(reused ? 200 : 201).json({
+      ok: true,
+      order: {
+        id: order.orderId,
+        productId: order.productId,
+        block: order.block,
+        amount: order.amount,
+        currency: order.currency,
+        status: order.status,
+        createdAt: order.createdAt,
+        lifetime: true,
+        sharedWithRoom: true
+      },
+      reused,
+      checkoutReady: false,
+      code: "payment_provider_not_configured",
+      message: "Заказ сохранён, но оплата пока не подключена. Списаний не будет."
+    });
+  } catch (error) {
+    if (error.message === "idempotency_conflict") {
+      return sendError(res, 409, "idempotency_conflict", "Этот ключ уже использован для другого заказа. Обновите страницу и попробуйте ещё раз.");
+    }
+    console.error("Purchase order creation failed:", error.message);
+    return sendError(res, 503, "purchase_order_failed", "Не удалось сохранить заказ. Попробуйте ещё раз.");
+  }
+});
+
+/* История заказов доступна только участникам соответствующей комнаты. */
+app.get("/api/purchase/orders", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const user = await firebaseUser(req, res);
+  if (!user) return;
+  const roomCode = String(req.query && req.query.roomCode || "").trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(roomCode)) {
+    return sendError(res, 400, "invalid_room", "Проверьте код комнаты.");
+  }
+  try {
+    const roomRef = admin.firestore().collection("rooms").doc(roomCode);
+    const roomSnap = await roomRef.get();
+    if (!roomSnap.exists || !Array.isArray(roomSnap.data().members) || !roomSnap.data().members.map(String).includes(user.uid)) {
+      return sendError(res, 403, "not_room_member", "У вас нет доступа к этой комнате.");
+    }
+    const snap = await roomRef.collection("purchaseOrders").orderBy("createdAt", "desc").limit(20).get();
+    const orders = snap.docs.map(doc => {
+      const d = doc.data() || {};
+      return {
+        id: doc.id,
+        productId: String(d.productId || ""),
+        block: Number(d.block || 0) || null,
+        amount: Number(d.amount || 0),
+        currency: String(d.currency || "RUB"),
+        status: String(d.status || "unknown"),
+        createdAt: Number(d.createdAt || 0),
+        updatedAt: Number(d.updatedAt || 0)
+      };
+    });
+    return res.json({ ok: true, orders });
+  } catch (error) {
+    console.error("Purchase order history failed:", error.message);
+    return sendError(res, 503, "purchase_orders_failed", "Не удалось загрузить историю заказов.");
+  }
+});
+
 /* Покупки комнаты доступны только её участникам. Запись выдаёт только сервер после подтверждённого платежа. */
 app.post("/api/purchase/access", async (req, res) => {
   if (!requireFirebaseReady(res)) return;
