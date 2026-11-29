@@ -2296,7 +2296,7 @@ function chips(){
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
     var top=document.createElement("span");top.className="chip-top";
     var num=document.createElement("span");num.className="chip-number";num.textContent=n<=17?"ЭТАП "+n:"ВАШЕ";
-    var ico=document.createElement("span");ico.className="chip-icon";ico.textContent=m[0];
+    var ico=document.createElement("span");ico.className="chip-icon";ico.textContent=m[0]+(lockedTelegram?" 🔒":(lockedPaid?" ₽":""));
     top.appendChild(num);top.appendChild(ico);
     var title=document.createElement("span");title.className="chip-title";var cleanTitle=TITLES[n],dot=cleanTitle.indexOf(". ");if(dot>0&&dot<4)cleanTitle=cleanTitle.slice(dot+2);title.textContent=cleanTitle;
     var desc=document.createElement("span");desc.className="chip-desc";desc.textContent=m[2];
