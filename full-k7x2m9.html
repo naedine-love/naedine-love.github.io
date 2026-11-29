@@ -1316,24 +1316,38 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 }
 </style>
 
-<style id="naedine-agreements-match-answers-v60">
-/* Make "Наши договорённости" visually match the "Все ответы" card. */
+<style id="naedine-agreements-answers-distinct-v61">
+/* Distinct soft colors for shared agreements and the answer archive. */
 .chip-agreements{
+  border:1px solid #D6E6D9!important;
+  background:linear-gradient(110deg,#F0F7F0,#E5F0E7 58%,#F7FAF5)!important;
+  color:#416B55!important;
+}
+.chip-agreements .chip-icon{
+  background:#DCEBDD!important;color:#527D61!important;
+  box-shadow:inset 0 0 0 1px #C9DEC9!important;
+}
+.chip-agreements .chip-title{color:#365F49!important}
+.chip-agreements .chip-desc{color:#58715D!important}
+.chip-agreements[aria-pressed="true"]{
+  background:linear-gradient(110deg,#E7F2E7,#DCEBDD 58%,#F0F6EF)!important;
+}
+.chip-agreements[aria-pressed="true"] .chip-title{color:#365F49!important}
+.chip-history{
   border:1px solid #E7D9EC!important;
   background:linear-gradient(110deg,#FAF2FA,#F2EAF6 58%,#FBF6FA)!important;
   color:#775B83!important;
 }
-.chip-agreements .chip-icon{
-  background:#EFE1F2!important;
-  color:#8A6697!important;
+.chip-history .chip-icon{
+  background:#EFE1F2!important;color:#8A6697!important;
   box-shadow:inset 0 0 0 1px #E3D2E9!important;
 }
-.chip-agreements .chip-title{color:#71517E!important}
-.chip-agreements .chip-desc{color:#8B7A90!important}
-.chip-agreements[aria-pressed="true"]{
+.chip-history .chip-title{color:#71517E!important}
+.chip-history .chip-desc{color:#8B7A90!important}
+.chip-history[aria-pressed="true"]{
   background:linear-gradient(110deg,#F5EAF6,#EDE1F2 58%,#F8F1F8)!important;
 }
-.chip-agreements[aria-pressed="true"] .chip-title{color:#71517E!important}
+.chip-history[aria-pressed="true"] .chip-title{color:#71517E!important}
 </style>
 <style id="naedine-distance-collection-v1">.distance-collection-heading{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:7px 1px 0;padding:13px 14px;border:1px solid #D3E3F0;border-radius:17px;background:linear-gradient(115deg,#F5F9FD,#EAF2F9);color:#315B7B}.distance-collection-heading .distance-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#DCEAF5;color:#426C8C;font-size:18px}.distance-collection-heading b{display:block;font-size:.82rem;line-height:1.25;color:#315B7B}.distance-collection-heading small{display:block;margin-top:3px;font-size:.66rem;line-height:1.35;color:#52718C}.distance-collection-heading .distance-price{margin-left:auto;flex:none;padding:5px 8px;border-radius:999px;background:#DCEAF5;color:#315B7B;font-size:.7rem;font-weight:800}.chip.chip-distance{border-color:#C9DDED!important;background:linear-gradient(145deg,#FBFDFF 0%,#EAF3FA 100%)!important}.chip.chip-distance:before{background:linear-gradient(180deg,#8DB7D5,#B9D2E5)!important}.chip.chip-distance .chip-icon{background:#DCEAF5!important;color:#426C8C!important;box-shadow:inset 0 0 0 1px #C8DDEC!important}.chip.chip-distance .chip-number,.chip.chip-distance .chip-title{color:#315B7B!important}.chip.chip-distance .chip-desc{color:#52718C!important}.chip.chip-distance .chip-progress{border-color:#D7E5F0!important;color:#52718C!important}.chip.chip-distance[aria-pressed="true"]{border-color:#7EA9C8!important;background:linear-gradient(145deg,#EDF5FB,#DDEBF6)!important}.chip.chip-distance[aria-pressed="true"] .chip-title{color:#244D6B!important}#purchaseDistanceOffer[hidden]{display:none!important}</style>
 </head>
@@ -2222,7 +2236,7 @@ function chips(){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
     if(n===16){var section=document.createElement("div");section.className="distance-collection-heading";section.innerHTML='<span class="distance-mark">✈️</span><span><b>Отдельная коллекция · На расстоянии</b><small>Два особенных этапа для пар, которые не всегда рядом</small></span><span class="distance-price">149 ₽</span>';w.appendChild(section)}
     var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=17&&PAID_BLOCKS.indexOf(n)<0;
-    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===16||n===17?" chip-distance":"");
+    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===16||n===17?" chip-distance":"")+(n===18?" chip-special chip-agreements":"")+(n===19?" chip-special chip-history":"");
     b.setAttribute("aria-pressed",n===blk?"true":"false");
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
     var top=document.createElement("span");top.className="chip-top";
