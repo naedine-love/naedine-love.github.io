@@ -1335,6 +1335,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 }
 .chip-agreements[aria-pressed="true"] .chip-title{color:#71517E!important}
 </style>
+<style id="naedine-distance-collection-v1">.distance-collection-heading{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:7px 1px 0;padding:13px 14px;border:1px solid #D3E3F0;border-radius:17px;background:linear-gradient(115deg,#F5F9FD,#EAF2F9);color:#315B7B}.distance-collection-heading .distance-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#DCEAF5;color:#426C8C;font-size:18px}.distance-collection-heading b{display:block;font-size:.82rem;line-height:1.25;color:#315B7B}.distance-collection-heading small{display:block;margin-top:3px;font-size:.66rem;line-height:1.35;color:#52718C}.distance-collection-heading .distance-price{margin-left:auto;flex:none;padding:5px 8px;border-radius:999px;background:#DCEAF5;color:#315B7B;font-size:.7rem;font-weight:800}.chip.chip-distance{border-color:#C9DDED!important;background:linear-gradient(145deg,#FBFDFF 0%,#EAF3FA 100%)!important}.chip.chip-distance:before{background:linear-gradient(180deg,#8DB7D5,#B9D2E5)!important}.chip.chip-distance .chip-icon{background:#DCEAF5!important;color:#426C8C!important;box-shadow:inset 0 0 0 1px #C8DDEC!important}.chip.chip-distance .chip-number,.chip.chip-distance .chip-title{color:#315B7B!important}.chip.chip-distance .chip-desc{color:#52718C!important}.chip.chip-distance .chip-progress{border-color:#D7E5F0!important;color:#52718C!important}.chip.chip-distance[aria-pressed="true"]{border-color:#7EA9C8!important;background:linear-gradient(145deg,#EDF5FB,#DDEBF6)!important}.chip.chip-distance[aria-pressed="true"] .chip-title{color:#244D6B!important}#purchaseDistanceOffer[hidden]{display:none!important}</style>
 </head>
 <body>
 <main>
@@ -1535,11 +1536,14 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 <div class="paywall-modal" id="purchaseModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="purchaseTitle">
   <div class="paywall-card">
     <div class="paywall-heart">♡</div>
-    <p class="eyebrow">ПРОДОЛЖЕНИЕ «НАЕДИНЕ»</p>
+    <p class="eyebrow" id="purchaseEyebrow">ПРОДОЛЖЕНИЕ «НАЕДИНЕ»</p>
     <h2 id="purchaseTitle">Выберите доступ</h2>
-    <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Один блок · 99 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Полная тема из <span style="color:#9a496f;font-weight:700">15 вопросов</span> для вас двоих. Доступ останется <span style="color:#9a496f;font-weight:700">навсегда</span> ❤️</p></div>
-    <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Все 10 блоков · 399 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Блоки 8–17 — <span style="color:#9a496f;font-weight:700">150 вопросов</span>. <span style="color:#9a496f;font-weight:700">Выгоднее</span>, чем покупать по одному.</p></div>
-    <p class="paywall-note">Покупка будет разовой и постоянной. Доступ откроется обоим участникам комнаты, включая будущие обновления. Подключение оплаты ещё не завершено — списаний сейчас нет.</p>
+    <div id="purchaseMainOffer">
+      <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Один этап · 99 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Полная тема из <span style="color:#9a496f;font-weight:700">15 вопросов</span> для вас двоих. Доступ останется <span style="color:#9a496f;font-weight:700">навсегда</span> ❤️</p></div>
+      <div style="padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.16);border-radius:16px;text-align:left"><b>Основная программа · 399 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Этапы 8–15 — <span style="color:#9a496f;font-weight:700">120 вопросов</span>. Все восемь тем по одной цене.</p></div>
+    </div>
+    <div id="purchaseDistanceOffer" hidden><div style="padding:16px;margin:12px 0;border:1px solid #C9DDED;border-radius:17px;text-align:left;background:linear-gradient(135deg,#F1F7FC,#E6F0F9)"><b style="color:#315B7B">✈️ Коллекция «На расстоянии» · 149 ₽</b><p style="margin:9px 0 0;color:#52718C;font-size:14px;line-height:1.6;font-weight:500">Два этапа — «На расстоянии» и «Сквозь стены». Всего <b>30 вопросов</b> о близости, звонках, ожидании встреч и общем будущем.</p><p style="margin:8px 0 0;color:#52718C;font-size:13px;line-height:1.5">Первые два вопроса каждого этапа доступны бесплатно. После покупки все остальные вопросы откроются вам обоим навсегда.</p></div></div>
+    <p class="paywall-note">Покупка будет разовой и постоянной. Доступ откроется обоим участникам комнаты. Подключение оплаты ещё не завершено — списаний сейчас нет.</p>
     <div class="paywall-actions"><button class="btn" id="purchaseClose" type="button">Вернуться к вопросам</button></div>
   </div>
 </div>
@@ -1563,6 +1567,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 var FULL=false;
 var PAID_BLOCKS=[];
 var PAID_BUNDLE=false;
+var PAID_DISTANCE=false;
 var BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17], CHANNEL_URL="https://t.me/zhenazekaa";
 var ACCESS_API_URL="https://naedine-telegram-access.onrender.com";
 var pendingProtectedBlock=3;
@@ -1675,7 +1680,8 @@ function applyTelegramAccess(data){
 }
 function applyPaidAccess(data){
   PAID_BLOCKS=Array.isArray(data&&data.ownedBlocks)?data.ownedBlocks.map(Number).filter(function(n){return n>=8&&n<=17}):[];
-  PAID_BUNDLE=data&&data.bundleActive===true;
+  PAID_BUNDLE=data&&(data.mainBundleActive===true||data.bundleActive===true);
+  PAID_DISTANCE=data&&data.distanceBundleActive===true;
   chips();
   if(blk>=8&&blk<=17&&list.some(function(item){return item.locked}))build();
 }
@@ -1688,6 +1694,11 @@ function refreshPaidAccess(){
 }
 function openPurchaseModal(){
   var modal=el("purchaseModal");if(!modal)return;
+  var distance=blk===16||blk===17;
+  if(el("purchaseMainOffer"))el("purchaseMainOffer").hidden=distance;
+  if(el("purchaseDistanceOffer"))el("purchaseDistanceOffer").hidden=!distance;
+  if(el("purchaseEyebrow"))el("purchaseEyebrow").textContent=distance?"ОТДЕЛЬНАЯ КОЛЛЕКЦИЯ":"ОСНОВНАЯ ПРОГРАММА";
+  if(el("purchaseTitle"))el("purchaseTitle").textContent=distance?"Два этапа о близости на расстоянии":"Выберите доступ";
   modal.classList.add("show");modal.setAttribute("aria-hidden","false");
 }
 function closePurchaseModal(){
@@ -1971,7 +1982,7 @@ el("roomCodeModal").addEventListener("click",function(e){
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!el("roomCodeModal").hidden)closeRoomCode()});
 
 function enterRoom(code,initialMembers){
-  PAID_BLOCKS=[];PAID_BUNDLE=false;
+  PAID_BLOCKS=[];PAID_BUNDLE=false;PAID_DISTANCE=false;
   var previousRoom=sget("room");
   if(previousRoom)migrateLegacyRoomData(previousRoom);
   if(ROOM&&ROOM.id!==code)writePresence(false);
@@ -2134,7 +2145,7 @@ function draw(dir){
     c.innerHTML='<div class="end"><p class="cat">Блок пройден</p><p class="q">Вы узнали друг о друге чуть больше.</p></div><p class="hint"></p>';
     c.querySelector(".hint").textContent=blk<lastBlock()?endPhrases[(blk-1)%endPhrases.length]:"Спасибо, что провели это время вместе. Пусть ваши разговоры продолжаются ❤️";
   }else if(list[i].locked){
-    c.innerHTML='<div><p class="cat">Продолжение блока</p><p class="q">Первые два вопроса уже доступны</p></div><p class="hint">Остальные 13 вопросов откроются после покупки блока. Доступ будет общим для вас двоих и останется навсегда.</p><button type="button" class="btn main paid-soon-btn">Посмотреть варианты · 99 ₽</button>';
+    c.innerHTML=blk>=16?'<div><p class="cat">Продолжение коллекции</p><p class="q">Первые два вопроса уже доступны</p></div><p class="hint">Остальные вопросы обоих этапов откроются после покупки отдельной коллекции. Доступ будет общим для вас двоих и останется навсегда.</p><button type="button" class="btn main paid-soon-btn">Открыть коллекцию · 149 ₽</button>':'<div><p class="cat">Продолжение блока</p><p class="q">Первые два вопроса уже доступны</p></div><p class="hint">Остальные 13 вопросов откроются после покупки блока. Доступ будет общим для вас двоих и останется навсегда.</p><button type="button" class="btn main paid-soon-btn">Посмотреть варианты · 99 ₽</button>';
     var paidBtn=c.querySelector(".paid-soon-btn");if(paidBtn)paidBtn.onclick=openPurchaseModal;
   }else if(list[i].intro){
     c.innerHTML='<div><p class="cat">18+</p><p class="q"></p></div><p class="hint">Любую карточку можно пропустить без объяснений.</p>';
@@ -2210,8 +2221,9 @@ function chips(){
   var meta={"1":["🤍","Узнаём друг друга ближе","Характер, детство и мечты"],"2":["☕","Вкусы и любимое","Еда, музыка и хобби"],"3":["🏠","Наш общий быт","Дом, дела и бюджет"],"4":["✈️","Впечатления и планы","Поездки, свидания и цели"],"5":["✨","Учимся понимать друг друга","Ссоры, обиды и примирение"],"6":["❤️","Нежность и близость","Объятия, забота и внимание"],"7":["🔒","Интимная жизнь (18+)","Желания, комфорт и границы"],"8":["🤝","Ожидания от отношений","Роли, правила и ожидания"],"9":["🚪","Границы и личное пространство","Личное время и границы"],"10":["👥","Семья, друзья и окружение","Родные, друзья и гости"],"11":["💰","Деньги и будущее","Бюджет, траты и накопления"],"12":["🛡️","Поддержка и кризисы","Стресс, болезни и выгорание"],"13":["⚖️","Доверие и безопасность","Ревность, доверие и измены"],"14":["🎁","Благодарность и традиции","Ритуалы, свидания и романтика"],"15":["🔥","За закрытой дверью (18+)","Позы, слова и фантазии"],"16":["✈️","На расстоянии","Тоска, созвоны и приезды"],"17":["💌","Сквозь стены","Звонки, письма и ожидание"],"18":["♧","Наши договорённости","Собираем важное в одно место"],"19":["♥","История наших ответов","Всё, чем вы поделились"]};
   Array.from({length:17},function(_,i){return i+1}).concat([18,19]).forEach(function(n){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
+    if(n===16){var section=document.createElement("div");section.className="distance-collection-heading";section.innerHTML='<span class="distance-mark">✈️</span><span><b>Отдельная коллекция · На расстоянии</b><small>Два особенных этапа для пар, которые не всегда рядом</small></span><span class="distance-price">149 ₽</span>';w.appendChild(section)}
     var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=17&&PAID_BLOCKS.indexOf(n)<0;
-    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===18?" chip-special chip-agreements":n===19?" chip-special chip-history":"");
+    var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(lockedPaid?" paid":"")+(n===16||n===17?" chip-distance":"")+(n===18?" chip-special chip-agreements":n===19?" chip-special chip-history":"");
     b.setAttribute("aria-pressed",n===blk?"true":"false");
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
     var top=document.createElement("span");top.className="chip-top";
