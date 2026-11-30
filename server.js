@@ -46,7 +46,7 @@ try {
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || "@zhenazekaa";
 const WEBHOOK_KEY = crypto.createHash("sha256").update("naedine-webhook:" + BOT_TOKEN).digest("hex");
-const BACKEND_PUBLIC_URL = String(process.env.BACKEND_PUBLIC_URL || "").replace(/\\/+$/, "");
+const BACKEND_PUBLIC_URL = String(process.env.BACKEND_PUBLIC_URL || "").replace(/\/+$/, "");
 const WEBHOOK_URL = BACKEND_PUBLIC_URL ? BACKEND_PUBLIC_URL + "/telegram/webhook/" + WEBHOOK_KEY : "";
 const SESSION_TTL_MS = 10 * 60 * 1000;
 const ADMIN_IDS = new Set(String(process.env.ADMIN_TELEGRAM_IDS || "").split(",").map(x => x.trim()).filter(x => /^\d+$/.test(x)));
