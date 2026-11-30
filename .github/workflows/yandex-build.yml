@@ -1,0 +1,66 @@
+name: Build and push Naedine backend to Yandex Container Registry
+
+on:
+  push:
+    branches: ["yandex-cloud-migration"]
+    paths:
+      - "server.js"
+      - "ydb-store.js"
+      - "package.json"
+      - "package-lock.json"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/yandex-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yandex-backend-image
+  cancel-in-progress: true
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+
+      - name: Install Yandex Cloud CLI
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash
+          echo "$HOME/yandex-cloud/bin" >> "$GITHUB_PATH"
+
+      - name: Create Yandex IAM token
+        env:
+          YANDEX_SERVICE_ACCOUNT_KEY_JSON: ${{ secrets.YANDEX_SERVICE_ACCOUNT_KEY_JSON }}
+        run: |
+          test -n "$YANDEX_SERVICE_ACCOUNT_KEY_JSON" || {
+            echo "GitHub secret YANDEX_SERVICE_ACCOUNT_KEY_JSON is not configured"
+            exit 1
+          }
+          printf '%s' "$YANDEX_SERVICE_ACCOUNT_KEY_JSON" > "$RUNNER_TEMP/yandex-key.json"
+          chmod 600 "$RUNNER_TEMP/yandex-key.json"
+          "$HOME/yandex-cloud/bin/yc" iam create-token \
+            --service-account-key-file "$RUNNER_TEMP/yandex-key.json" \
+            > "$RUNNER_TEMP/iam-token.txt"
+          echo "YC_IAM_TOKEN=$(cat "$RUNNER_TEMP/iam-token.txt")" >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/yandex-key.json" "$RUNNER_TEMP/iam-token.txt"
+
+      - name: Log in to Yandex Container Registry
+        run: |
+          echo "$YC_IAM_TOKEN" | docker login \
+            --username iam \
+            --password-stdin \
+            cr.yandex
+
+      - name: Build and push image
+        env:
+          REGISTRY_ID: crp068i6fj3pvsvhoo0l
+          IMAGE_NAME: naedine-backend
+        run: |
+          IMAGE="cr.yandex/$REGISTRY_ID/$IMAGE_NAME"
+          docker build --pull -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
