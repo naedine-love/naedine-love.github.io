@@ -1,0 +1,9 @@
+.git
+.github
+.env
+.env.*
+authorized_key.json
+authorized-key.json
+*.key.json
+service-account*.json
+node_modules
