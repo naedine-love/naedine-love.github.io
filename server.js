@@ -1,6 +1,7 @@
 const express = require("express");
 const crypto = require("node:crypto");
 const admin = require("firebase-admin");
+const ydbStore = require("./ydb-store");
 
 const questions = (() => {
   try { return JSON.parse(process.env.PROTECTED_QUESTIONS_JSON || "null"); }
@@ -305,7 +306,26 @@ app.get("/api/admin/stats", adminAuthorized, async (req, res) => {
 
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, firebaseConfigured: firebaseReady, telegramConfigured: !!BOT_TOKEN, questionsConfigured: !!questions });
+  res.json({
+    ok: true,
+    firebaseConfigured: firebaseReady,
+    telegramConfigured: !!BOT_TOKEN,
+    questionsConfigured: !!questions,
+    ydbConfigured: ydbStore.isConfigured()
+  });
+});
+
+app.get("/health/ydb", async (_req, res) => {
+  if (!ydbStore.isConfigured()) {
+    return res.status(503).json({ ok: false, ydbConfigured: false, ydbConnected: false });
+  }
+  try {
+    await ydbStore.ping();
+    return res.json({ ok: true, ydbConfigured: true, ydbConnected: true });
+  } catch (error) {
+    console.error("YDB health check failed:", error && error.name ? error.name : "Error");
+    return res.status(503).json({ ok: false, ydbConfigured: true, ydbConnected: false });
+  }
 });
 
 /* Сайт создаёт короткоживущую сессию и получает deep-link бота. */
