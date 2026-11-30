@@ -46,7 +46,7 @@ try {
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || "@zhenazekaa";
 const WEBHOOK_KEY = crypto.createHash("sha256").update("naedine-webhook:" + BOT_TOKEN).digest("hex");
-const WEBHOOK_URL = "https://naedine-telegram-access.onrender.com/telegram/webhook/" + WEBHOOK_KEY;
+const WEBHOOK_URL = process.env.TELEGRAM_WEBHOOK_URL || "";
 const SESSION_TTL_MS = 10 * 60 * 1000;
 const ADMIN_IDS = new Set(String(process.env.ADMIN_TELEGRAM_IDS || "").split(",").map(x => x.trim()).filter(x => /^\d+$/.test(x)));
 const ADMIN_CHALLENGE_TTL_MS = 2 * 60 * 1000;
@@ -1176,7 +1176,7 @@ app.post("/api/couple/notifications/read", async (req, res) => {
 });
 
 async function configureWebhook() {
-  if (!BOT_TOKEN) return;
+  if (!BOT_TOKEN || !WEBHOOK_URL) return;
   try {
     const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/setWebhook", {
       method: "POST",
