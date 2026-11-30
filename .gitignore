@@ -1,0 +1,8 @@
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+authorized_key.json
+authorized-key.json
+*.key.json
+service-account*.json
