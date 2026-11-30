@@ -36,7 +36,11 @@ async function getSql() {
         import("@ydbjs/auth-yandex-cloud")
       ]);
 
-    const credentialsProvider = new ServiceAccountCredentialsProvider(keyData);
+    const credentialsProvider = new ServiceAccountCredentialsProvider({
+      id: keyData.service_account_id,
+      keyId: keyData.id,
+      privateKey: keyData.private_key
+    });
     const nextDriver = new Driver(connectionString, { credentialsProvider });
     await nextDriver.ready();
 
