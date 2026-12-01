@@ -36,17 +36,21 @@ jobs:
         env:
           YANDEX_SERVICE_ACCOUNT_KEY_JSON: ${{ secrets.YANDEX_SERVICE_ACCOUNT_KEY_JSON }}
         run: |
+          set -euo pipefail
           test -n "$YANDEX_SERVICE_ACCOUNT_KEY_JSON" || {
             echo "GitHub secret YANDEX_SERVICE_ACCOUNT_KEY_JSON is not configured"
             exit 1
           }
-          printf '%s' "$YANDEX_SERVICE_ACCOUNT_KEY_JSON" > "$RUNNER_TEMP/yandex-key.json"
-          chmod 600 "$RUNNER_TEMP/yandex-key.json"
-          "$HOME/yandex-cloud/bin/yc" iam create-token \
-            --service-account-key-file "$RUNNER_TEMP/yandex-key.json" \
-            > "$RUNNER_TEMP/iam-token.txt"
-          echo "YC_IAM_TOKEN=$(cat "$RUNNER_TEMP/iam-token.txt")" >> "$GITHUB_ENV"
-          rm -f "$RUNNER_TEMP/yandex-key.json" "$RUNNER_TEMP/iam-token.txt"
+          KEY_FILE="$RUNNER_TEMP/yandex-key.json"
+          TOKEN_FILE="$RUNNER_TEMP/iam-token.txt"
+          printf '%s' "$YANDEX_SERVICE_ACCOUNT_KEY_JSON" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+          YC="$HOME/yandex-cloud/bin/yc"
+          "$YC" config profile create github-actions
+          "$YC" config set service-account-key "$KEY_FILE"
+          "$YC" iam create-token > "$TOKEN_FILE"
+          echo "YC_IAM_TOKEN=$(cat "$TOKEN_FILE")" >> "$GITHUB_ENV"
+          rm -f "$KEY_FILE" "$TOKEN_FILE"
 
       - name: Log in to Yandex Container Registry
         run: |
