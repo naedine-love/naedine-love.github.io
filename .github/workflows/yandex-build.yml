@@ -45,6 +45,25 @@ jobs:
           TOKEN_FILE="$RUNNER_TEMP/iam-token.txt"
           printf '%s' "$YANDEX_SERVICE_ACCOUNT_KEY_JSON" > "$KEY_FILE"
           chmod 600 "$KEY_FILE"
+
+          # Some copied key snippets include explanatory text around the JSON.
+          # Extract and validate the JSON object without altering the PEM key.
+          python3 - "$KEY_FILE" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          path = pathlib.Path(sys.argv[1])
+          raw = path.read_text()
+          start = raw.find("{")
+          end = raw.rfind("}")
+          if start < 0 or end < start:
+              raise SystemExit("Secret does not contain a complete JSON object")
+          key_json = raw[start:end + 1]
+          json.loads(key_json)
+          path.write_text(key_json)
+          PY
+
           YC="$HOME/yandex-cloud/bin/yc"
           "$YC" config profile create github-actions
           "$YC" config set service-account-key "$KEY_FILE"
