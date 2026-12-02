@@ -2957,8 +2957,10 @@ authP.then(async function(){
   var activeRoomReload=navType==="reload"&&sget("room");
   var refreshBtn=document.createElement("button");refreshBtn.type="button";refreshBtn.id="roomRefresh";refreshBtn.className="link";refreshBtn.textContent="↻ Обновить";
   var shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.id="roomShareAgain";shareBtn.className="link";shareBtn.textContent="Поделиться";
-  var transferBtn=document.createElement("button");transferBtn.type="button";transferBtn.id="roomTransferBrowser";transferBtn.className="link";transferBtn.textContent="В другой браузер";
-  var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);actions.appendChild(transferBtn);if(topbar){var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions);if(bar&&topbar.nextSibling!==bar)topbar.parentNode.insertBefore(bar,topbar.nextSibling)}
+  var transferBtn=document.createElement("button");transferBtn.type="button";transferBtn.id="roomTransferBrowser";transferBtn.className="link";transferBtn.innerHTML="<span aria-hidden='true'>↗</span><span>В другой браузер</span>";
+  var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);
+  var transferCorner=document.createElement("div");transferCorner.id="roomTransferCorner";transferCorner.className="room-transfer-corner";transferCorner.appendChild(transferBtn);
+  if(topbar){topbar.parentNode.insertBefore(transferCorner,topbar);var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions);if(bar&&topbar.nextSibling!==bar)topbar.parentNode.insertBefore(bar,topbar.nextSibling)}
   transferBtn.addEventListener("click",async function(){
     if(!ROOM||MODE!=="room"){roomMsg("Сначала откройте комнату.");return}
     transferBtn.disabled=true;transferBtn.textContent="Готовим ссылку…";
@@ -3246,6 +3248,31 @@ answerGuess=async function(choice,button){
 #game #roomRefresh,#game #rcopycode{background:linear-gradient(135deg,#F4DDE8,#E6BED0)!important;color:#795568!important;border:1px solid #E2BDCE!important}
 #game #roomShareAgain,#game #roomCodeCopy,#game #roomCodeInvite{background:linear-gradient(135deg,#F4DDE8,#E6BED0)!important;color:#795568!important;border:1px solid #E2BDCE!important}
 #game #roomRefresh:disabled{opacity:.7}
+</style>
+
+<style id="naedine-room-transfer-corner-v50">
+/* Give browser transfer its own clear corner row above all room headings. */
+#game .room-transfer-corner{
+ display:flex!important;justify-content:flex-end!important;align-items:center!important;
+ width:100%!important;min-height:44px!important;box-sizing:border-box!important;
+ margin:0 0 9px!important;padding:0 2px!important;position:relative!important;z-index:3!important;
+}
+#game #roomTransferBrowser{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;
+ width:auto!important;min-width:174px!important;max-width:100%!important;height:42px!important;min-height:42px!important;
+ padding:0 16px!important;margin:0!important;border:1px solid #D9A6BA!important;border-radius:999px!important;
+ background:linear-gradient(135deg,#F5DCE7 0%,#E8C3D4 100%)!important;color:#765064!important;
+ font:700 12px/1 Manrope,system-ui,sans-serif!important;letter-spacing:.01em!important;white-space:nowrap!important;
+ box-shadow:0 3px 11px rgba(145,83,111,.10)!important;
+}
+#game #roomTransferBrowser span:first-child{font-size:17px!important;line-height:1!important}
+#game #roomTransferBrowser:active{transform:translateY(1px)!important}
+#game #roomTransferBrowser:disabled{opacity:.65!important}
+#game .topbar{margin-top:0!important}
+@media(max-width:370px){
+ #game .room-transfer-corner{min-height:42px!important;margin-bottom:8px!important}
+ #game #roomTransferBrowser{height:40px!important;min-height:40px!important;padding:0 14px!important;font-size:11px!important}
+}
 </style>
 </body>
 </html>
