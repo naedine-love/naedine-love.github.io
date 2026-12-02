@@ -1155,6 +1155,85 @@ app.post("/api/couple/notifications/read", async (req, res) => {
   }
 });
 
+/* Одноразовый перенос существующей комнаты в другой браузер без добавления нового участника. */
+app.post("/api/room-transfer/create", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const user = await firebaseUser(req, res);
+  if (!user) return;
+  const roomCode = String(req.body && req.body.roomCode || "").trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(roomCode)) {
+    return sendError(res, 400, "invalid_room", "Проверьте код комнаты.");
+  }
+  try {
+    const db = admin.firestore();
+    const roomRef = db.collection("rooms").doc(roomCode);
+    const roomSnap = await roomRef.get();
+    const members = roomSnap.exists && Array.isArray(roomSnap.data().members) ? roomSnap.data().members.map(String) : [];
+    if (!roomSnap.exists || !members.includes(user.uid)) {
+      return sendError(res, 403, "not_room_member", "Перенос доступен только участнику этой комнаты.");
+    }
+    if (members.length < 1 || members.length > 2) {
+      return sendError(res, 409, "invalid_room_members", "Состав комнаты некорректен.");
+    }
+    const transferToken = crypto.randomBytes(32).toString("base64url");
+    const expiresAt = Date.now() + 5 * 60 * 1000;
+    await db.collection("roomTransfers").doc(sha256(transferToken)).create({
+      uid: user.uid,
+      roomCode,
+      createdAt: Date.now(),
+      expiresAt,
+      used: false
+    });
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ ok: true, transferToken, expiresAt });
+  } catch (error) {
+    console.error("Room transfer creation failed:", error.message);
+    return sendError(res, 503, "room_transfer_create_failed", "Не удалось создать ссылку для переноса комнаты.");
+  }
+});
+
+app.post("/api/room-transfer/redeem", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const token = String(req.body && req.body.token || "");
+  if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) {
+    return sendError(res, 400, "invalid_transfer_token", "Ссылка для переноса недействительна.");
+  }
+  try {
+    const db = admin.firestore();
+    const transferRef = db.collection("roomTransfers").doc(sha256(token));
+    const result = await db.runTransaction(async tx => {
+      const transferSnap = await tx.get(transferRef);
+      if (!transferSnap.exists) return { error: "transfer_not_found" };
+      const transfer = transferSnap.data() || {};
+      if (transfer.used === true) return { error: "transfer_used" };
+      if (Number(transfer.expiresAt || 0) < Date.now()) return { error: "transfer_expired" };
+      const roomRef = db.collection("rooms").doc(String(transfer.roomCode || ""));
+      const roomSnap = await tx.get(roomRef);
+      const members = roomSnap.exists && Array.isArray(roomSnap.data().members) ? roomSnap.data().members.map(String) : [];
+      if (!roomSnap.exists || !members.includes(String(transfer.uid || "")) || members.length < 1 || members.length > 2) {
+        return { error: "room_membership_changed" };
+      }
+      tx.update(transferRef, { used: true, usedAt: Date.now() });
+      return { uid: String(transfer.uid), roomCode: String(transfer.roomCode) };
+    });
+    if (result.error) {
+      const messages = {
+        transfer_not_found: "Ссылка для переноса не найдена. Создайте новую.",
+        transfer_used: "Эта ссылка уже использована. Создайте новую.",
+        transfer_expired: "Срок ссылки истёк. Создайте новую.",
+        room_membership_changed: "Доступ к комнате изменился. Создайте новую ссылку из комнаты."
+      };
+      return sendError(res, 410, result.error, messages[result.error]);
+    }
+    const customToken = await admin.auth().createCustomToken(result.uid, { roomTransfer: true });
+    res.setHeader("Cache-Control", "no-store");
+    return res.json({ ok: true, customToken, roomCode: result.roomCode });
+  } catch (error) {
+    console.error("Room transfer redemption failed:", error.message);
+    return sendError(res, 503, "room_transfer_redeem_failed", "Не удалось восстановить комнату. Создайте новую ссылку.");
+  }
+});
+
 async function configureWebhook() {
   if (!BOT_TOKEN) return;
   try {
