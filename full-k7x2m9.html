@@ -1365,34 +1365,9 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 </style>
 <style id="naedine-distance-collection-v1">.distance-collection-heading{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:7px 1px 0;padding:13px 14px;border:1px solid #D3E3F0;border-radius:17px;background:linear-gradient(115deg,#F5F9FD,#EAF2F9);color:#315B7B}.distance-collection-heading .distance-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#DCEAF5;color:#426C8C;font-size:18px}.distance-collection-heading b{display:block;font-size:.82rem;line-height:1.25;color:#315B7B}.distance-collection-heading small{display:block;margin-top:3px;font-size:.66rem;line-height:1.35;color:#52718C}.distance-collection-heading .distance-price{margin-left:auto;flex:none;padding:5px 8px;border-radius:999px;background:#DCEAF5;color:#315B7B;font-size:.7rem;font-weight:800}.chip.chip-distance{border-color:#C9DDED!important;background:linear-gradient(145deg,#FBFDFF 0%,#EAF3FA 100%)!important}.chip.chip-distance:before{background:linear-gradient(180deg,#8DB7D5,#B9D2E5)!important}.chip.chip-distance .chip-icon{background:#DCEAF5!important;color:#426C8C!important;box-shadow:inset 0 0 0 1px #C8DDEC!important}.chip.chip-distance .chip-number,.chip.chip-distance .chip-title{color:#315B7B!important}.chip.chip-distance .chip-desc{color:#52718C!important}.chip.chip-distance .chip-progress{border-color:#D7E5F0!important;color:#52718C!important}.chip.chip-distance[aria-pressed="true"]{border-color:#7EA9C8!important;background:linear-gradient(145deg,#EDF5FB,#DDEBF6)!important}.chip.chip-distance[aria-pressed="true"] .chip-title{color:#244D6B!important}#purchaseDistanceOffer[hidden]{display:none!important}</style>
 
-<style id="room-opening-loader-style">
-html.room-opening #lobby{display:none!important}
-#roomOpeningLoader{display:none;min-height:100svh;box-sizing:border-box;padding:28px 22px;align-items:center;justify-content:center;text-align:center;background:linear-gradient(155deg,#FBF8F5 0%,#F2F4F8 100%);color:#4E5362}
-html.room-opening #roomOpeningLoader{display:flex}
-#roomOpeningLoader .loader-card{width:min(100%,360px);padding:34px 24px;border:1px solid #E8E4E5;border-radius:26px;background:rgba(255,255,255,.88);box-shadow:0 12px 36px rgba(67,66,82,.08)}
-#roomOpeningLoader .loader-heart{font:42px Georgia,serif;color:#B78C9A;margin-bottom:16px}
-#roomOpeningLoader .loader-spinner{width:34px;height:34px;margin:0 auto 20px;border:3px solid #E9E1E5;border-top-color:#A77F91;border-radius:50%;animation:roomSpin .85s linear infinite}
-#roomOpeningLoader h2{margin:0 0 9px;font:700 1.22rem Manrope,Arial,sans-serif;color:#514B57}
-#roomOpeningLoader p{margin:0;color:#88818B;font:400 .9rem/1.55 Manrope,Arial,sans-serif}
-@keyframes roomSpin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#roomOpeningLoader .loader-spinner{animation:none}}
-</style>
-<script>
-(function(){
- try{if(new URLSearchParams(location.search).get("room"))document.documentElement.classList.add("room-opening")}catch(e){}
-})();
-</script>
 </head>
 <body>
 <main>
-<div id="roomOpeningLoader" role="status" aria-live="polite">
-  <div class="loader-card">
-    <div class="loader-heart">♡</div>
-    <div class="loader-spinner" aria-hidden="true"></div>
-    <h2>Открываем вашу комнату</h2>
-    <p>Подключаемся к вашей комнате…<br>Это может занять несколько секунд.</p>
-  </div>
-</div>
 <div id="lobby" class="lobby-screen">
   <header class="brand">
     <div class="brand-heart">♡</div>
@@ -1863,11 +1838,6 @@ function restoreTelegramAccess(){
       if(gameMsg)gameMsg.textContent="";
     }
   });
-}
-function showRoomLoading(show){
-  var loader=el("roomOpeningLoader");
-  if(show){document.documentElement.classList.add("room-opening");if(loader)loader.style.display="";}
-  else{document.documentElement.classList.remove("room-opening");if(loader)loader.style.display="none";}
 }
 function roomMsg(t){el("rmsg2").textContent=t;el("gmsg").textContent=t}
 function withTimeout(p,ms,tag){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(tag))},ms)})])}
@@ -2956,24 +2926,20 @@ window.addEventListener("pagehide",function(){if(MODE==="room")writePresence(fal
 /* После обновления всегда показываем главное меню.
    Сохранённую комнату проверяем отдельно: она открывается только по нажатию кнопки возврата. */
 authP.then(async function(){
+  showLobby();
   var incomingRoom="";
   try{incomingRoom=new URLSearchParams(location.search).get("room")||""}catch(e){}
   if(incomingRoom){
-    showRoomLoading();
     try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}
     var joined=await joinRoomByCode(incomingRoom);
     if(joined){
-      showRoomLoading(false);
+      /* Invitation links always land on the room overview, never a saved question. */
       showBlockRoom();
       window.scrollTo({top:0,behavior:"instant"});
       roomMsg("");
       return;
     }
-    var joinError=el("rmsg2").textContent||"Не удалось открыть комнату автоматически. Введите код комнаты вручную.";
-    showRoomLoading(false);showLobby();roomMsg(joinError);
-    return;
   }
-  showLobby();
   var savedRoom=sget("room");
   if(!savedRoom||!db)return;
   try{
@@ -2981,10 +2947,7 @@ authP.then(async function(){
     var members=snap.exists?(snap.data().members||[]):[];
     if(!snap.exists||members.indexOf(UID)<0)el("controw").style.display="none";
   }catch(e){console.warn("Saved room check failed:",e);}
-}).catch(function(){
-  showRoomLoading(false);showLobby();
-  if(new URLSearchParams(location.search).get("room"))roomMsg("Не удалось подключиться. Проверьте интернет и попробуйте открыть приглашение ещё раз.");
-});
+}).catch(function(){showLobby()});
 
 // ===== Naedine reliability & requested UX fixes (v2026-11-26) =====
 (function(){
