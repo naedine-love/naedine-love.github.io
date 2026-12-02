@@ -3,10 +3,9 @@ const crypto = require("node:crypto");
 const admin = require("firebase-admin");
 const ydbStore = require("./ydb-store");
 
-const questions = (() => {
-  try { return JSON.parse(process.env.PROTECTED_QUESTIONS_JSON || "null"); }
-  catch { return null; }
-})();
+// Keep the original question wording in source control rather than an environment
+// variable, which is limited to 4096 characters by Yandex Serverless Containers.
+const questions = require("./questions/protected.json");
 
 const paidQuestions = (() => {
   try { return JSON.parse(process.env.PAID_QUESTIONS_JSON || "null"); }
