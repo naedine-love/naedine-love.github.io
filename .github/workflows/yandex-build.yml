@@ -6,6 +6,7 @@ on:
     paths:
       - "server.js"
       - "ydb-store.js"
+      - "questions/**"
       - "package.json"
       - "package-lock.json"
       - "Dockerfile"
