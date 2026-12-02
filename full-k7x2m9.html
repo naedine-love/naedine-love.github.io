@@ -1698,11 +1698,21 @@ el("paywallInvite").onclick=function(){
 };
 
 /* ---------- Firebase ---------- */
+var ROOM_TRANSFER_QUERY_TOKEN="";
+try{ROOM_TRANSFER_QUERY_TOKEN=new URLSearchParams(location.search).get("transfer")||""}catch(e){}
 var authP=Promise.reject(new Error("nofirebase")); authP.catch(function(){});
 try{if(typeof firebase!=="undefined"){
   firebase.initializeApp(FB_CFG);db=firebase.firestore();
-  /* Сохраняем анонимную Firebase-сессию между посещениями сайта. */
-  authP=firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(function(){
+  /* Сначала восстанавливаем подтверждённую комнату, и только потом создаём анонимную сессию. */
+  authP=firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(async function(){
+    if(ROOM_TRANSFER_QUERY_TOKEN){
+      var response=await fetch(ACCESS_API_URL+"/api/room-transfer/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:ROOM_TRANSFER_QUERY_TOKEN})});
+      var data=await response.json();
+      if(!response.ok||!data.ok||!data.customToken)throw new Error(data.message||"Не удалось перенести комнату. Создайте новую ссылку.");
+      var credential=await firebase.auth().signInWithCustomToken(data.customToken);
+      UID=credential.user.uid;
+      return UID;
+    }
     return new Promise(function(resolve,reject){
       var unsub=firebase.auth().onAuthStateChanged(function(user){
         unsub();
@@ -2947,7 +2957,22 @@ authP.then(async function(){
   var activeRoomReload=navType==="reload"&&sget("room");
   var refreshBtn=document.createElement("button");refreshBtn.type="button";refreshBtn.id="roomRefresh";refreshBtn.className="link";refreshBtn.textContent="↻ Обновить";
   var shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.id="roomShareAgain";shareBtn.className="link";shareBtn.textContent="Поделиться";
-  var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);if(topbar){var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions);if(bar&&topbar.nextSibling!==bar)topbar.parentNode.insertBefore(bar,topbar.nextSibling)}
+  var transferBtn=document.createElement("button");transferBtn.type="button";transferBtn.id="roomTransferBrowser";transferBtn.className="link";transferBtn.textContent="В другой браузер";
+  var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);actions.appendChild(transferBtn);if(topbar){var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions);if(bar&&topbar.nextSibling!==bar)topbar.parentNode.insertBefore(bar,topbar.nextSibling)}
+  transferBtn.addEventListener("click",async function(){
+    if(!ROOM||MODE!=="room"){roomMsg("Сначала откройте комнату.");return}
+    transferBtn.disabled=true;transferBtn.textContent="Готовим ссылку…";
+    try{
+      var data=await telegramApi("/api/room-transfer/create",{roomCode:ROOM.id});
+      var link=location.origin+location.pathname+"?source=pwa&room="+encodeURIComponent(ROOM.id)+"&transfer="+encodeURIComponent(data.transferToken);
+      var message="Ссылка для переноса моей комнаты «Наедине» в другой браузер 💗\n\n"+link+"\n\nОткройте ссылку в Chrome или другом браузере в течение 5 минут.";
+      if(navigator.share){await navigator.share({title:"Перенести комнату · Наедине",text:message});roomMsg("Ссылка для переноса готова. Откройте её в другом браузере.");}
+      else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(link);roomMsg("Ссылка скопирована. Вставьте её в адресную строку другого браузера.");}
+      else{prompt("Скопируйте ссылку и откройте её в другом браузере",link);}
+    }catch(error){
+      if(error&&error.name!=="AbortError")roomMsg(error.message||"Не удалось создать ссылку для переноса.");
+    }finally{transferBtn.disabled=false;transferBtn.textContent="В другой браузер"}
+  });
   refreshBtn.addEventListener("click",function(){if(ROOM){try{sessionStorage.setItem("naedine_reload_room",ROOM.id)}catch(e){}location.reload()}});
   shareBtn.addEventListener("click",function(){if(ROOM){el("roomCodeValue").textContent=ROOM.id;inviteToRoom()}});
   var originalInvite=inviteToRoom;
