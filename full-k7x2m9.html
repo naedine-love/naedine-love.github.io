@@ -1365,8 +1365,12 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 </style>
 <style id="naedine-distance-collection-v1">.distance-collection-heading{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:7px 1px 0;padding:13px 14px;border:1px solid #D3E3F0;border-radius:17px;background:linear-gradient(115deg,#F5F9FD,#EAF2F9);color:#315B7B}.distance-collection-heading .distance-mark{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:11px;background:#DCEAF5;color:#426C8C;font-size:18px}.distance-collection-heading b{display:block;font-size:.82rem;line-height:1.25;color:#315B7B}.distance-collection-heading small{display:block;margin-top:3px;font-size:.66rem;line-height:1.35;color:#52718C}.distance-collection-heading .distance-price{margin-left:auto;flex:none;padding:5px 8px;border-radius:999px;background:#DCEAF5;color:#315B7B;font-size:.7rem;font-weight:800}.chip.chip-distance{border-color:#C9DDED!important;background:linear-gradient(145deg,#FBFDFF 0%,#EAF3FA 100%)!important}.chip.chip-distance:before{background:linear-gradient(180deg,#8DB7D5,#B9D2E5)!important}.chip.chip-distance .chip-icon{background:#DCEAF5!important;color:#426C8C!important;box-shadow:inset 0 0 0 1px #C8DDEC!important}.chip.chip-distance .chip-number,.chip.chip-distance .chip-title{color:#315B7B!important}.chip.chip-distance .chip-desc{color:#52718C!important}.chip.chip-distance .chip-progress{border-color:#D7E5F0!important;color:#52718C!important}.chip.chip-distance[aria-pressed="true"]{border-color:#7EA9C8!important;background:linear-gradient(145deg,#EDF5FB,#DDEBF6)!important}.chip.chip-distance[aria-pressed="true"] .chip-title{color:#244D6B!important}#purchaseDistanceOffer[hidden]{display:none!important}</style>
 
+<style id="naedine-room-loading-v1">
+.room-loading{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(38,25,34,.48);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}.room-loading[hidden]{display:none!important}.room-loading-card{width:min(88vw,330px);min-height:176px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:27px 22px;border:1px solid #EBD5DF;border-radius:25px;background:linear-gradient(145deg,#FFFEFD 0%,#FBF0F4 100%);box-shadow:0 22px 65px rgba(48,27,39,.24),inset 0 1px 0 #fff;text-align:center;color:#765365}.room-loading-spinner{width:42px;height:42px;border:4px solid #EEDCE4;border-top-color:#C7829F;border-right-color:#D9A8BB;border-radius:50%;animation:roomLoadingSpin .8s linear infinite}.room-loading-card strong{font-size:1rem;line-height:1.35;font-weight:800}.room-loading-card>span:last-child{font-size:.8rem;line-height:1.4;color:#927F89}@keyframes roomLoadingSpin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.room-loading-spinner{animation-duration:2s}}
+</style>
 </head>
 <body>
+<div id="roomLoading" class="room-loading" hidden role="status" aria-live="polite" aria-label="Подключаемся к вашей комнате"><div class="room-loading-card"><span class="room-loading-spinner" aria-hidden="true"></span><strong id="roomLoadingTitle">Подключаемся к вашей комнате…</strong><span id="roomLoadingHint">Пожалуйста, подождите немного</span></div></div>
 <main>
 <div id="lobby" class="lobby-screen">
   <header class="brand">
@@ -1676,6 +1680,8 @@ var db=null, UID=null, ROOM=null, DN={}, REV={}, FETCH={}, PRG={}, PRES={}, unsu
 var COUPLE_STATE=null, coupleSyncTimer=null, couplePanelOpen="", coupleSyncBusy=false, coupleSyncAgain=false;
 var coupleSurpriseIdeaId="";
 var el=function(id){return document.getElementById(id)};
+function showRoomLoading(title,hint){var overlay=el("roomLoading");if(!overlay)return;el("roomLoadingTitle").textContent=title||"Подключаемся к вашей комнате…";el("roomLoadingHint").textContent=hint||"Пожалуйста, подождите немного";overlay.hidden=false;document.body.style.overflow="hidden"}
+function hideRoomLoading(){var overlay=el("roomLoading");if(overlay)overlay.hidden=true;document.body.style.overflow=""}
 function storageKey(k){k=String(k);return k.charAt(0)==="R"&&ROOM&&ROOM.id?"kp_R_"+encodeURIComponent(ROOM.id)+"_"+k.slice(1):"kp_"+k}
 function sget(k){var key=storageKey(k);try{var v=localStorage.getItem(key);if(v!==null)return v}catch(e){}return MEM[key]||""}
 function sset(k,v){var key=storageKey(k);MEM[key]=v;try{localStorage.setItem(key,v)}catch(e){}}
@@ -1700,6 +1706,7 @@ el("paywallInvite").onclick=function(){
 /* ---------- Firebase ---------- */
 var ROOM_TRANSFER_QUERY_TOKEN="";
 try{ROOM_TRANSFER_QUERY_TOKEN=new URLSearchParams(location.search).get("transfer")||""}catch(e){}
+if(ROOM_TRANSFER_QUERY_TOKEN)showRoomLoading("Переносим вход в комнату…","Проверяем защищённую ссылку. Не закрывайте страницу.");
 var authP=Promise.reject(new Error("nofirebase")); authP.catch(function(){});
 try{if(typeof firebase!=="undefined"){
   firebase.initializeApp(FB_CFG);db=firebase.firestore();
@@ -1721,8 +1728,8 @@ try{if(typeof firebase!=="undefined"){
       },reject);
     });
   });
-  authP.catch(function(){});
-}}catch(e){}
+  authP.catch(function(){hideRoomLoading()});
+}}catch(e){hideRoomLoading()}
 /* Never restore Telegram entitlement from local storage.
    Protected access is granted only after the server verifies the current subscription. */
 try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}
@@ -2050,16 +2057,16 @@ function enterRoom(code,initialMembers){
   refreshPaidAccess();
 }
 el("rcreate").onclick=async function(){
-  saveName();roomMsg("Подключаемся к Firebase…");
+  showRoomLoading("Создаём вашу комнату…","Подключаемся и сохраняем комнату");saveName();roomMsg("Подключаемся к Firebase…");
   try{await withTimeout(authP,12000,"auth-timeout");roomMsg("Создаём комнату…");
     var code=genCode();await withTimeout(db.collection("rooms").doc(code).set({members:[UID],created:Date.now()}),12000,"firestore-timeout");
     enterRoom(code,[UID]);showRoomCode(code);roomMsg("")}
-  catch(e){roomMsg(errText(e))}
+  catch(e){roomMsg(errText(e))}finally{hideRoomLoading()}
 };
 async function joinRoomByCode(rawCode){
   saveName();var code=String(rawCode||"").trim().toUpperCase().replace(/\s+/g,"");
   if(!code){roomMsg("Введите код комнаты.");return false}
-  roomMsg("Подключаемся к комнате…");
+  showRoomLoading("Подключаемся к комнате…","Проверяем код и подключаем второго участника");roomMsg("Подключаемся к комнате…");
   try{
     await withTimeout(authP,12000,"auth-timeout");
     if(!UID||!firebase.auth().currentUser||firebase.auth().currentUser.uid!==UID)throw new Error("Не удалось подтвердить аккаунт. Обновите страницу и откройте приглашение ещё раз.");
@@ -2090,13 +2097,13 @@ async function joinRoomByCode(rawCode){
     else if(e&&/room-join-(write|verify)-timeout/.test(e.message||""))message="Firebase не ответил при подключении. Проверьте интернет и откройте приглашение ещё раз.";
     roomMsg(message||"Не удалось подключиться к комнате. Попробуйте открыть ссылку ещё раз.");
     return false;
-  }
+  }finally{hideRoomLoading()}
 }
 el("rjoin").onclick=function(){joinRoomByCode(el("rcode").value)};
 el("pcont").onclick=async function(){
   saveName();var code=sget("room");
   if(!code){el("controw").style.display="none";roomMsg("Сохранённая комната не найдена.");return}
-  roomMsg("Проверяем комнату…");
+  showRoomLoading("Возвращаем вас в комнату…","Восстанавливаем подключение и ваши ответы");roomMsg("Проверяем комнату…");
   try{
     await withTimeout(authP,12000,"auth-timeout");
     var snap=await withTimeout(db.collection("rooms").doc(code).get(),12000,"firestore-timeout");
@@ -2106,7 +2113,7 @@ el("pcont").onclick=async function(){
     showBlockRoom();
     window.scrollTo({top:0,behavior:"smooth"});
     roomMsg("");
-  }catch(e){roomMsg(errText(e))}
+  }catch(e){roomMsg(errText(e))}finally{hideRoomLoading()}
 };
 el("plocal").onclick=function(){saveName();startGame("local",false)};
 el("back").onclick=function(){showLobby()};
