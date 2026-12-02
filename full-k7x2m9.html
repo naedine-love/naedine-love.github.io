@@ -2926,20 +2926,11 @@ window.addEventListener("pagehide",function(){if(MODE==="room")writePresence(fal
 /* После обновления всегда показываем главное меню.
    Сохранённую комнату проверяем отдельно: она открывается только по нажатию кнопки возврата. */
 authP.then(async function(){
-  showLobby();
   var incomingRoom="";
-  try{incomingRoom=new URLSearchParams(location.search).get("room")||""}catch(e){}
-  if(incomingRoom){
-    try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}
-    var joined=await joinRoomByCode(incomingRoom);
-    if(joined){
-      /* Invitation links always land on the room overview, never a saved question. */
-      showBlockRoom();
-      window.scrollTo({top:0,behavior:"instant"});
-      roomMsg("");
-      return;
-    }
-  }
+  try{incomingRoom=new URLSearchParams(location.search).get("r")||new URLSearchParams(location.search).get("room")||""}catch(e){}
+  /* Explicit invite links are handled once by the dedicated restore handler below. */
+  if(incomingRoom)return;
+  showLobby();
   var savedRoom=sget("room");
   if(!savedRoom||!db)return;
   try{
