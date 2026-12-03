@@ -47,8 +47,6 @@ jobs:
           printf '%s' "$YANDEX_SERVICE_ACCOUNT_KEY_JSON" > "$KEY_FILE"
           chmod 600 "$KEY_FILE"
 
-          # Some copied key snippets include explanatory text around the JSON.
-          # Extract and validate the JSON object without altering the PEM key.
           python3 - "$KEY_FILE" <<'PY'
           import json
           import pathlib
@@ -61,7 +59,13 @@ jobs:
           if start < 0 or end < start:
               raise SystemExit("Secret does not contain a complete JSON object")
           key_json = raw[start:end + 1]
-          json.loads(key_json)
+          data = json.loads(key_json)
+          expected_service_account = "ajem1m3svkganlasbitl"
+          if data.get("service_account_id") != expected_service_account:
+              raise SystemExit(
+                  "GitHub key is not for naedine-backend. "
+                  "Grant deployment roles to the service account used by this key."
+              )
           path.write_text(key_json)
           PY
 
@@ -69,7 +73,9 @@ jobs:
           "$YC" config profile create github-actions
           "$YC" config set service-account-key "$KEY_FILE"
           "$YC" iam create-token > "$TOKEN_FILE"
-          echo "YC_IAM_TOKEN=$(cat "$TOKEN_FILE")" >> "$GITHUB_ENV"
+          YC_IAM_TOKEN="$(cat "$TOKEN_FILE")"
+          echo "::add-mask::$YC_IAM_TOKEN"
+          echo "YC_IAM_TOKEN=$YC_IAM_TOKEN" >> "$GITHUB_ENV"
           rm -f "$KEY_FILE" "$TOKEN_FILE"
 
       - name: Log in to Yandex Container Registry
@@ -88,3 +94,160 @@ jobs:
           docker build --pull -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
           docker push "$IMAGE:$GITHUB_SHA"
           docker push "$IMAGE:latest"
+
+      - name: Deploy new revision while preserving current settings
+        env:
+          CONTAINER_ID: bbah6qt4vvkh3h5nls27
+          IMAGE: cr.yandex/crp068i6fj3pvsvhoo0l/naedine-backend:$GITHUB_SHA
+        run: |
+          set -euo pipefail
+          YC="$HOME/yandex-cloud/bin/yc"
+
+          # Discover the currently active revision instead of assuming its ID.
+          "$YC" serverless container revision list \
+            --container-id "$CONTAINER_ID" \
+            --format json-rest > "$RUNNER_TEMP/revisions.json"
+
+          python3 - "$RUNNER_TEMP/revisions.json" "$RUNNER_TEMP/active-revision-id" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          data = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          revisions = data.get("revisions", data if isinstance(data, list) else [])
+          active = [r for r in revisions if r.get("status") == "ACTIVE"]
+          if len(active) != 1:
+              raise SystemExit(
+                  f"Expected exactly one ACTIVE revision; found {len(active)}. "
+                  "Deployment stopped to avoid replacing an unknown configuration."
+              )
+          pathlib.Path(sys.argv[2]).write_text(active[0]["id"])
+          PY
+
+          ACTIVE_REVISION_ID="$(cat "$RUNNER_TEMP/active-revision-id")"
+          "$YC" serverless container revision get "$ACTIVE_REVISION_ID" \
+            --format json-rest > "$RUNNER_TEMP/current-revision.json"
+
+          # Copy every supported setting from the active revision, replacing only the image URL.
+          python3 - "$RUNNER_TEMP/current-revision.json" "$RUNNER_TEMP/deploy-request.json" "$CONTAINER_ID" "$IMAGE" "$GITHUB_SHA" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          revision_path, output_path, container_id, image_url, commit_sha = sys.argv[1:]
+          revision = json.loads(pathlib.Path(revision_path).read_text())
+
+          image = revision.get("image") or {}
+          image_spec = {"imageUrl": image_url}
+          for key in ("command", "args", "environment", "workingDir"):
+              if key in image and image[key] is not None:
+                  image_spec[key] = image[key]
+
+          if not revision.get("resources"):
+              raise SystemExit("Active revision has no resources; refusing to deploy.")
+          if not revision.get("serviceAccountId"):
+              raise SystemExit("Active revision has no runtime service account; refusing to deploy.")
+
+          request = {
+              "containerId": container_id,
+              "description": "GitHub Actions deploy " + commit_sha[:12],
+              "resources": revision["resources"],
+              "imageSpec": image_spec,
+              "serviceAccountId": revision["serviceAccountId"],
+          }
+
+          for key in (
+              "executionTimeout",
+              "concurrency",
+              "connectivity",
+              "provisionPolicy",
+              "secrets",
+              "logOptions",
+              "scalingPolicy",
+              "storageMounts",
+              "mounts",
+              "runtime",
+              "metadataOptions",
+              "asyncInvocationConfig",
+          ):
+              if key in revision and revision[key] is not None:
+                  request[key] = revision[key]
+
+          pathlib.Path(output_path).write_text(json.dumps(request))
+          PY
+
+          # Submit the revision using the same settings, including Lockbox references and env vars.
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "Authorization: Bearer $YC_IAM_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary "@$RUNNER_TEMP/deploy-request.json" \
+            "https://serverless-containers.api.cloud.yandex.net/containers/v1/revisions:deploy" \
+            > "$RUNNER_TEMP/deploy-operation.json"
+
+          OPERATION_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$RUNNER_TEMP/deploy-operation.json")"
+          test -n "$OPERATION_ID"
+
+          # Wait for Yandex to finish creating the revision.
+          for attempt in $(seq 1 40); do
+            curl --fail-with-body --silent --show-error \
+              --header "Authorization: Bearer $YC_IAM_TOKEN" \
+              "https://operation.api.cloud.yandex.net/operations/$OPERATION_ID" \
+              > "$RUNNER_TEMP/operation-status.json"
+
+            DONE="$(python3 -c 'import json,sys; print(str(json.load(open(sys.argv[1])).get("done", False)).lower())' "$RUNNER_TEMP/operation-status.json")"
+            if [ "$DONE" = "true" ]; then
+              python3 - "$RUNNER_TEMP/operation-status.json" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          operation = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          if operation.get("error"):
+              raise SystemExit("Yandex deployment operation failed: " + json.dumps(operation["error"]))
+          print("Yandex revision deployment operation completed.")
+          PY
+              break
+            fi
+            if [ "$attempt" -eq 40 ]; then
+              echo "Timed out waiting for Yandex deployment operation."
+              exit 1
+            fi
+            sleep 3
+          done
+
+          # Confirm that the new image is now the active revision.
+          "$YC" serverless container revision list \
+            --container-id "$CONTAINER_ID" \
+            --format json-rest > "$RUNNER_TEMP/revisions-after-deploy.json"
+
+          python3 - "$RUNNER_TEMP/revisions-after-deploy.json" "$IMAGE" <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          data = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          revisions = data.get("revisions", data if isinstance(data, list) else [])
+          image_url = sys.argv[2]
+          active = [
+              r for r in revisions
+              if r.get("status") == "ACTIVE"
+              and (r.get("image") or {}).get("imageUrl") == image_url
+          ]
+          if len(active) != 1:
+              raise SystemExit("The new image was deployed, but is not confirmed as the ACTIVE revision.")
+          print("Confirmed: new image is the ACTIVE Yandex revision.")
+          PY
+
+          # Basic application health check.
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error \
+              "https://bbah6qt4vvkh3h5nls27.containers.yandexcloud.net/health" \
+              | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("ok") is True else 1)'; then
+              echo "Backend health check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "New revision is active, but the backend health check did not pass."
+          exit 1
