@@ -114,7 +114,7 @@ jobs:
           import sys
 
           data = json.loads(pathlib.Path(sys.argv[1]).read_text())
-          revisions = data.get("revisions", data if isinstance(data, list) else [])
+          revisions = data if isinstance(data, list) else data.get("revisions", [])
           active = [r for r in revisions if r.get("status") == "ACTIVE"]
           if len(active) != 1:
               raise SystemExit(
