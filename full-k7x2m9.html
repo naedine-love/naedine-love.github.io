@@ -2272,7 +2272,13 @@ function go(d){
     var answerOne=String(sget(K(blk,currentId,1))||"").trim();
     var answerTwo=String(sget(K(blk,currentId,2))||"").trim();
     var completed=MODE==="room"?!!answerOne:(!!answerOne&&!!answerTwo);
-    if(completed)list.splice(i,1);
+    if(completed){
+      /* Удаляем отвеченную карточку, но не увеличиваем индекс:
+         следующий неотвеченный вопрос сдвинулся на её место. */
+      list.splice(i,1);
+      draw(d);
+      return;
+    }
   }
   i+=d;draw(d);
 }
@@ -2428,7 +2434,10 @@ function renderFin(){
         if(!finArmed){finArmed=true;renderFin();return}
         b2.disabled=true;b2.textContent="Отправляем…";
         withTimeout(finishBlock(blk),15000,"firestore-timeout").then(function(){finArmed=false;(DN[blk]=DN[blk]||{partner:false,pname:""}).me=true;
-          var t=el("ans").querySelector(".at");if(t)t.readOnly=true;renderFin()},function(e){finArmed=false;roomMsg(errText(e));renderFin()});
+          var t=el("ans").querySelector(".at");if(t)t.readOnly=true;
+          /* После успешной отправки возвращаем пару к списку этапов. */
+          showBlockRoom();window.scrollTo({top:0,behavior:"smooth"});
+        },function(e){finArmed=false;roomMsg(errText(e));renderFin()});
       };
       add("p","После этого ответы в блоке изменить нельзя. Партнёр увидит их, когда тоже завершит блок.");
     }
