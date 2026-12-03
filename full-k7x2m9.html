@@ -2395,8 +2395,10 @@ function renderFin(){
   var f=el("fin");
   if(MODE!=="room"||blk>=18||(blk>=8&&blk<=17)){f.innerHTML="";f.style.display="none";return}
   f.style.display="";f.innerHTML="";f.className="";
-  var d=DN[blk]||{},last=list.length-1;if(list[last]&&list[last].bridge)last--;
-  var onLast=i>=last;
+  var d=DN[blk]||{};
+  /* Показываем завершение только после последней оставшейся карточки,
+     а не когда пользователь просто дошёл до последнего индекса списка. */
+  var onLast=i>=list.length;
   function add(tag,text){var n=document.createElement(tag);n.textContent=text;f.appendChild(n);return n}
   if(d.me){f.classList.add("waiting-state");
     if(d.partner&&REV[blk]){
