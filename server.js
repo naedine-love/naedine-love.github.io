@@ -367,6 +367,49 @@ app.get("/api/telegram/diagnostics", async (_req, res) => {
   }
 });
 
+
+// Временная проверка исходящего доступа из Yandex Cloud без использования секретов.
+app.get("/api/network/diagnostics", async (_req, res) => {
+  const dns = require("node:dns").promises;
+  const hosts = ["example.com", "api.telegram.org"];
+  const tests = await Promise.all(hosts.map(async hostname => {
+    const startedAt = Date.now();
+    let dnsOk = false;
+    let dnsError = null;
+    let ipv4Count = 0;
+    try {
+      const records = await dns.lookup(hostname, { all: true, family: 4 });
+      dnsOk = records.length > 0;
+      ipv4Count = records.length;
+    } catch (error) {
+      dnsError = String(error && error.code || error && error.name || "dns_error");
+    }
+    let httpsStatus = null;
+    let fetchError = null;
+    try {
+      const response = await fetch("https://" + hostname + "/", {
+        signal: AbortSignal.timeout(6000),
+        redirect: "manual"
+      });
+      httpsStatus = response.status;
+      if (response.body) await response.body.cancel().catch(() => {});
+    } catch (error) {
+      const cause = error && error.cause ? error.cause : {};
+      fetchError = String(cause.code || error && error.code || error && error.name || "fetch_error");
+    }
+    return {
+      hostname,
+      dnsOk,
+      ipv4Count,
+      dnsError,
+      httpsStatus,
+      fetchError,
+      durationMs: Date.now() - startedAt
+    };
+  }));
+  res.json({ ok: true, tests });
+});
+
 app.get("/health/ydb", async (_req, res) => {
   if (!ydbStore.isConfigured()) {
     return res.status(503).json({ ok: false, ydbConfigured: false, ydbConnected: false });
