@@ -98,10 +98,11 @@ jobs:
       - name: Deploy new revision while preserving current settings
         env:
           CONTAINER_ID: bbah6qt4vvkh3h5nls27
-          IMAGE: cr.yandex/crp068i6fj3pvsvhoo0l/naedine-backend:$GITHUB_SHA
+          IMAGE_PREFIX: cr.yandex/crp068i6fj3pvsvhoo0l/naedine-backend
         run: |
           set -euo pipefail
           YC="$HOME/yandex-cloud/bin/yc"
+          IMAGE="$IMAGE_PREFIX:$GITHUB_SHA"
 
           # Discover the currently active revision instead of assuming its ID.
           "$YC" serverless container revision list \
