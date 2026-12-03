@@ -177,13 +177,20 @@ jobs:
           PY
 
           # Submit the revision using the same settings, including Lockbox references and env vars.
-          curl --fail-with-body --silent --show-error \
+          DEPLOY_HTTP_STATUS="$(curl --silent --show-error \
+            --output "$RUNNER_TEMP/deploy-response.json" \
+            --write-out "%{http_code}" \
             --request POST \
             --header "Authorization: Bearer $YC_IAM_TOKEN" \
             --header "Content-Type: application/json" \
             --data-binary "@$RUNNER_TEMP/deploy-request.json" \
-            "https://serverless-containers.api.cloud.yandex.net/containers/v1/revisions:deploy" \
-            > "$RUNNER_TEMP/deploy-operation.json"
+            "https://serverless-containers.api.cloud.yandex.net/containers/v1/revisions:deploy" || true)"
+          if [ "$DEPLOY_HTTP_STATUS" != "200" ] && [ "$DEPLOY_HTTP_STATUS" != "201" ]; then
+            echo "Yandex revision deploy API returned HTTP $DEPLOY_HTTP_STATUS"
+            cat "$RUNNER_TEMP/deploy-response.json"
+            exit 1
+          fi
+          cp "$RUNNER_TEMP/deploy-response.json" "$RUNNER_TEMP/deploy-operation.json"
 
           OPERATION_ID="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$RUNNER_TEMP/deploy-operation.json")"
           test -n "$OPERATION_ID"
