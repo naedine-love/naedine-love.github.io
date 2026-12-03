@@ -397,8 +397,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ callback_query_id: query.id, text: "Проверяю подписку…" })
       });
-      if (!match || !chatId || !telegramUser) return;
-      const nonce = match[1];
+      if (!match || !chatId || !telegramUser) return;      const nonce = match[1];
       const ref = admin.firestore().collection("telegramLoginSessions").doc(nonce);
       const snap = await ref.get();
       if (!snap.exists || snap.data().status !== "pending" || Number(snap.data().expiresAt) < Date.now()) {
@@ -797,8 +796,7 @@ app.post("/api/couple/sync", async (req, res) => {
     const [profileSnaps, mineDailySnap, partnerDailySnap, ideasSnap, lettersSnap, activitiesSnap, doneSnap, memoriesSnap] = await Promise.all([
       Promise.all(profileRefs.map(ref => ref.get())),
       ctx.roomRef.collection("dailyAnswers").doc(date + "_" + ctx.user.uid).get(),
-      ctx.partnerUid ? ctx.roomRef.collection("dailyAnswers").doc(date + "_" + ctx.partnerUid).get() : Promise.resolve(null),
-      ctx.roomRef.collection("ideas").limit(40).get(),
+      ctx.partnerUid ? ctx.roomRef.collection("dailyAnswers").doc(date + "_" + ctx.partnerUid).get() : Promise.resolve(null),      ctx.roomRef.collection("ideas").limit(40).get(),
       ctx.roomRef.collection("letters").orderBy("createdAt", "desc").limit(100).get(),
       ctx.roomRef.collection("activities").orderBy("createdAt", "desc").limit(60).get(),
       ctx.roomRef.collection("done").get(),
@@ -1191,7 +1189,19 @@ async function configureWebhook() {
     if (!result.ok) console.error("Telegram setWebhook failed:", result.description || "unknown error");
     else console.log("Telegram webhook configured");
   } catch (error) {
-    console.error("Telegram webhook setup failed:", error.message);
+    // Диагностика сетевой ошибки без раскрытия токена или секретного URL.
+    const cause = error && error.cause ? error.cause : {};
+    const safe = value => String(value || "").replaceAll(BOT_TOKEN, "[REDACTED]").replaceAll(WEBHOOK_KEY, "[REDACTED]");
+    console.error("Telegram webhook setup failed:", JSON.stringify({
+      name: safe(error && error.name),
+      message: safe(error && error.message),
+      code: safe(error && error.code),
+      causeName: safe(cause.name),
+      causeMessage: safe(cause.message),
+      causeCode: safe(cause.code),
+      syscall: safe(cause.syscall),
+      hostname: safe(cause.hostname)
+    }));
   }
 }
 app.listen(process.env.PORT || 10000, "0.0.0.0", () => {
