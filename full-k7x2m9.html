@@ -2970,27 +2970,28 @@ authP.then(async function(){
   if(topbar){topbar.parentNode.insertBefore(transferCorner,topbar);var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions);if(bar&&topbar.nextSibling!==bar)topbar.parentNode.insertBefore(bar,topbar.nextSibling)}
   transferBtn.addEventListener("click",async function(){
     if(!ROOM||MODE!=="room"){roomMsg("Сначала откройте комнату.");return}
-    /* Открываем вкладку синхронно в рамках нажатия: iOS Telegram блокирует
-       window.open и системный share sheet, если вызывать их после await. */
-    var transferWindow=null;
-    try{transferWindow=window.open("about:blank","_blank")}catch(ignore){}
     transferBtn.disabled=true;transferBtn.textContent="Готовим ссылку…";
     try{
       var data=await telegramApi("/api/room-transfer/create",{roomCode:ROOM.id});
       var link=location.origin+location.pathname+"?source=pwa&room="+encodeURIComponent(ROOM.id)+"&transfer="+encodeURIComponent(data.transferToken);
-      if(transferWindow&&!transferWindow.closed){
-        transferWindow.location.href=link;
-        roomMsg("Ссылка открыта в новой вкладке. Если она осталась внутри Telegram, выберите «Открыть в Safari».");
-      }else{
-        var copied=false;
-        try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(link);copied=true}}catch(ignore){}
-        if(copied)roomMsg("Ссылка скопирована. Откройте Safari и вставьте её в адресную строку.");
-        else{prompt("Скопируйте ссылку и откройте её в Safari или Chrome",link);roomMsg("Откройте Safari или Chrome и вставьте ссылку переноса.");}
-      }
-    }catch(error){
-      if(transferWindow&&!transferWindow.closed)try{transferWindow.close()}catch(ignore){}
-      roomMsg(error.message||"Не удалось создать ссылку для переноса.");
-    }finally{transferBtn.disabled=false;transferBtn.innerHTML="<span aria-hidden='true'>↗</span><span>В другой браузер</span>"}
+      /* Не создаём about:blank: Telegram на iOS оставлял пустую вкладку.
+         Показываем готовую ссылку, а переход выполняется отдельным нажатием. */
+      var layer=document.createElement("div");
+      layer.style.cssText="position:fixed;inset:0;z-index:100000;background:rgba(20,18,28,.62);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box";
+      var panel=document.createElement("div");
+      panel.style.cssText="width:100%;max-width:420px;background:#fff;border-radius:22px;padding:22px;box-sizing:border-box;color:#292633;font:16px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.2)";
+      var heading=document.createElement("div");heading.textContent="Перенос комнаты";heading.style.cssText="font-size:20px;font-weight:700;margin-bottom:8px";
+      var note=document.createElement("p");note.textContent="Ссылка готова. Нажмите «Открыть ссылку», затем в меню Telegram выберите «Открыть в Safari», если страница снова откроется внутри Telegram.";note.style.cssText="margin:0 0 14px;color:#625e6b;font-size:14px";
+      var url=document.createElement("div");url.textContent=link;url.style.cssText="font-size:12px;line-height:1.35;overflow-wrap:anywhere;background:#f4f1f7;border-radius:12px;padding:10px;margin-bottom:14px;max-height:76px;overflow:auto";
+      var open=document.createElement("a");open.href=link;open.target="_blank";open.rel="noopener noreferrer";open.textContent="Открыть ссылку";open.style.cssText="display:block;text-align:center;text-decoration:none;background:#78658f;color:white;font-weight:700;border-radius:13px;padding:13px;margin-bottom:9px";
+      var copy=document.createElement("button");copy.type="button";copy.textContent="Скопировать ссылку";copy.style.cssText="width:100%;border:1px solid #d9d2e1;background:white;color:#51465f;font-weight:650;border-radius:13px;padding:12px;font-size:15px;margin-bottom:9px";
+      copy.addEventListener("click",function(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(link).then(function(){copy.textContent="Ссылка скопирована ✓"}).catch(function(){prompt("Скопируйте ссылку",link)})}else{prompt("Скопируйте ссылку",link)}});
+      var close=document.createElement("button");close.type="button";close.textContent="Закрыть";close.style.cssText="width:100%;border:0;background:transparent;color:#77717f;padding:9px;font-size:14px";
+      close.addEventListener("click",function(){layer.remove()});
+      panel.appendChild(heading);panel.appendChild(note);panel.appendChild(url);panel.appendChild(open);panel.appendChild(copy);panel.appendChild(close);layer.appendChild(panel);document.body.appendChild(layer);
+      roomMsg("Ссылка для переноса готова.");
+    }catch(error){roomMsg(error.message||"Не удалось создать ссылку для переноса.")}
+    finally{transferBtn.disabled=false;transferBtn.innerHTML="<span aria-hidden='true'>↗</span><span>В другой браузер</span>"}
   });
   refreshBtn.addEventListener("click",function(){if(ROOM){try{sessionStorage.setItem("naedine_reload_room",ROOM.id)}catch(e){}location.reload()}});
   shareBtn.addEventListener("click",function(){if(ROOM){el("roomCodeValue").textContent=ROOM.id;inviteToRoom()}});
