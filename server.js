@@ -371,21 +371,43 @@ app.get("/api/telegram/diagnostics", async (_req, res) => {
 // Временная проверка исходящего доступа из Yandex Cloud без использования секретов.
 app.get("/api/network/diagnostics", async (_req, res) => {
   const dns = require("node:dns").promises;
+  const tls = require("node:tls");
   const hosts = ["example.com", "api.telegram.org"];
   const tests = await Promise.all(hosts.map(async hostname => {
     const startedAt = Date.now();
-    let dnsOk = false;
+    let addresses = [];
     let dnsError = null;
-    let ipv4Count = 0;
     try {
-      const records = await dns.lookup(hostname, { all: true, family: 4 });
-      dnsOk = records.length > 0;
-      ipv4Count = records.length;
+      addresses = await dns.lookup(hostname, { all: true, family: 4 });
     } catch (error) {
       dnsError = String(error && error.code || error && error.name || "dns_error");
     }
+    const address = addresses[0] && addresses[0].address;
+    let tcpConnected = false;
+    let tcpError = null;
+    if (address) {
+      await new Promise(resolve => {
+        const socket = require("node:net").connect({ host: address, port: 443 });
+        const finish = () => { socket.destroy(); resolve(); };
+        socket.setTimeout(5000, () => { tcpError = "TCP_TIMEOUT"; finish(); });
+        socket.once("connect", () => { tcpConnected = true; finish(); });
+        socket.once("error", error => { tcpError = String(error && error.code || error && error.name || "tcp_error"); finish(); });
+      });
+    }
+    let tlsConnected = false;
+    let tlsError = null;
+    if (address) {
+      await new Promise(resolve => {
+        const socket = tls.connect({ host: address, port: 443, servername: hostname, timeout: 5000 });
+        const finish = () => { socket.destroy(); resolve(); };
+        socket.once("secureConnect", () => { tlsConnected = true; finish(); });
+        socket.once("timeout", () => { tlsError = "TLS_TIMEOUT"; finish(); });
+        socket.once("error", error => { tlsError = String(error && error.code || error && error.name || "tls_error"); finish(); });
+      });
+    }
     let httpsStatus = null;
     let fetchError = null;
+    let fetchErrorDetail = null;
     try {
       const response = await fetch("https://" + hostname + "/", {
         signal: AbortSignal.timeout(6000),
@@ -396,14 +418,27 @@ app.get("/api/network/diagnostics", async (_req, res) => {
     } catch (error) {
       const cause = error && error.cause ? error.cause : {};
       fetchError = String(cause.code || error && error.code || error && error.name || "fetch_error");
+      fetchErrorDetail = {
+        name: String(error && error.name || ""),
+        causeName: String(cause.name || ""),
+        causeMessage: String(cause.message || "").slice(0, 180),
+        syscall: String(cause.syscall || ""),
+        address: String(cause.address || ""),
+        port: Number(cause.port || 0) || null
+      };
     }
     return {
       hostname,
-      dnsOk,
-      ipv4Count,
+      dnsOk: addresses.length > 0,
+      ipv4Count: addresses.length,
       dnsError,
+      tcpConnected,
+      tcpError,
+      tlsConnected,
+      tlsError,
       httpsStatus,
       fetchError,
+      fetchErrorDetail,
       durationMs: Date.now() - startedAt
     };
   }));
