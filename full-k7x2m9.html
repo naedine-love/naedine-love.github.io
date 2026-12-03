@@ -2970,17 +2970,27 @@ authP.then(async function(){
   if(topbar){topbar.parentNode.insertBefore(transferCorner,topbar);var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions);if(bar&&topbar.nextSibling!==bar)topbar.parentNode.insertBefore(bar,topbar.nextSibling)}
   transferBtn.addEventListener("click",async function(){
     if(!ROOM||MODE!=="room"){roomMsg("Сначала откройте комнату.");return}
+    /* Открываем вкладку синхронно в рамках нажатия: iOS Telegram блокирует
+       window.open и системный share sheet, если вызывать их после await. */
+    var transferWindow=null;
+    try{transferWindow=window.open("about:blank","_blank")}catch(ignore){}
     transferBtn.disabled=true;transferBtn.textContent="Готовим ссылку…";
     try{
       var data=await telegramApi("/api/room-transfer/create",{roomCode:ROOM.id});
       var link=location.origin+location.pathname+"?source=pwa&room="+encodeURIComponent(ROOM.id)+"&transfer="+encodeURIComponent(data.transferToken);
-      var message="Ссылка для переноса моей комнаты «Наедине» в другой браузер 💗\n\n"+link+"\n\nОткройте ссылку в Chrome или другом браузере в течение 5 минут.";
-      if(navigator.share){await navigator.share({title:"Перенести комнату · Наедине",text:message});roomMsg("Ссылка для переноса готова. Откройте её в другом браузере.");}
-      else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(link);roomMsg("Ссылка скопирована. Вставьте её в адресную строку другого браузера.");}
-      else{prompt("Скопируйте ссылку и откройте её в другом браузере",link);}
+      if(transferWindow&&!transferWindow.closed){
+        transferWindow.location.href=link;
+        roomMsg("Ссылка открыта в новой вкладке. Если она осталась внутри Telegram, выберите «Открыть в Safari».");
+      }else{
+        var copied=false;
+        try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(link);copied=true}}catch(ignore){}
+        if(copied)roomMsg("Ссылка скопирована. Откройте Safari и вставьте её в адресную строку.");
+        else{prompt("Скопируйте ссылку и откройте её в Safari или Chrome",link);roomMsg("Откройте Safari или Chrome и вставьте ссылку переноса.");}
+      }
     }catch(error){
-      if(error&&error.name!=="AbortError")roomMsg(error.message||"Не удалось создать ссылку для переноса.");
-    }finally{transferBtn.disabled=false;transferBtn.textContent="В другой браузер"}
+      if(transferWindow&&!transferWindow.closed)try{transferWindow.close()}catch(ignore){}
+      roomMsg(error.message||"Не удалось создать ссылку для переноса.");
+    }finally{transferBtn.disabled=false;transferBtn.innerHTML="<span aria-hidden='true'>↗</span><span>В другой браузер</span>"}
   });
   refreshBtn.addEventListener("click",function(){if(ROOM){try{sessionStorage.setItem("naedine_reload_room",ROOM.id)}catch(e){}location.reload()}});
   shareBtn.addEventListener("click",function(){if(ROOM){el("roomCodeValue").textContent=ROOM.id;inviteToRoom()}});
