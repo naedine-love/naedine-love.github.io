@@ -315,6 +315,58 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.get("/api/telegram/diagnostics", async (_req, res) => {
+  if (!BOT_TOKEN) {
+    return res.status(503).json({ ok: false, telegramConfigured: false, error: "telegram_not_configured" });
+  }
+  try {
+    const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/getWebhookInfo");
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok || !result.result) {
+      return res.status(502).json({
+        ok: false,
+        telegramConfigured: true,
+        telegramApiReachable: true,
+        error: "telegram_api_error",
+        description: String(result.description || "Telegram не вернул сведения о webhook.").replaceAll(BOT_TOKEN, "[REDACTED]").replaceAll(WEBHOOK_KEY, "[REDACTED]")
+      });
+    }
+    const info = result.result;
+    return res.json({
+      ok: true,
+      telegramConfigured: true,
+      telegramApiReachable: true,
+      webhook: {
+        configured: !!info.url,
+        pendingUpdateCount: Number(info.pending_update_count || 0),
+        ipAddress: info.ip_address || null,
+        lastErrorDate: info.last_error_date || null,
+        lastErrorMessage: info.last_error_message
+          ? String(info.last_error_message).replaceAll(BOT_TOKEN, "[REDACTED]").replaceAll(WEBHOOK_KEY, "[REDACTED]").replaceAll(WEBHOOK_URL, "[REDACTED]")
+          : null,
+        maxConnections: info.max_connections || null,
+        allowedUpdates: info.allowed_updates || []
+      }
+    });
+  } catch (error) {
+    const cause = error && error.cause ? error.cause : {};
+    console.error("Telegram diagnostics request failed:", JSON.stringify({
+      name: String(error && error.name || "Error"),
+      code: String(error && error.code || ""),
+      causeCode: String(cause.code || ""),
+      syscall: String(cause.syscall || ""),
+      hostname: String(cause.hostname || "")
+    }));
+    return res.status(502).json({
+      ok: false,
+      telegramConfigured: true,
+      telegramApiReachable: false,
+      error: "telegram_connection_failed",
+      causeCode: String(cause.code || error && error.code || "unknown")
+    });
+  }
+});
+
 app.get("/health/ydb", async (_req, res) => {
   if (!ydbStore.isConfigured()) {
     return res.status(503).json({ ok: false, ydbConfigured: false, ydbConnected: false });
