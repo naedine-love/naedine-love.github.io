@@ -372,7 +372,7 @@ app.get("/api/telegram/diagnostics", async (_req, res) => {
 app.get("/api/network/diagnostics", async (_req, res) => {
   const dns = require("node:dns").promises;
   const tls = require("node:tls");
-  const hosts = ["example.com", "api.telegram.org"];
+  const hosts = ["example.com", "api.telegram.org", "telegram.org", "t.me", "core.telegram.org"];
   const tests = await Promise.all(hosts.map(async hostname => {
     const startedAt = Date.now();
     let addresses = [];
