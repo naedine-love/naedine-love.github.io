@@ -1593,6 +1593,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
     <div id="purchaseMainOffer">
       <button id="purchaseSingleCard" type="button" style="display:block;width:100%;padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.24);border-radius:16px;text-align:left;background:linear-gradient(145deg,#FFFEFC,#F8EEF0);color:#76536b;font:inherit;cursor:pointer"><b>Один этап · 99 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Полная тема из <span style="color:#9a496f;font-weight:700">15 вопросов</span> для вас двоих. Доступ останется <span style="color:#9a496f;font-weight:700">навсегда</span> ❤️</p><p style="margin:8px 0 0;color:#9a496f;font-size:12px;font-weight:700">Нажмите, чтобы перейти к оплате →</p></button>
       <button id="purchaseBundleCard" type="button" style="display:block;width:100%;padding:14px 16px;margin:12px 0;border:1px solid rgba(120,90,120,.24);border-radius:16px;text-align:left;background:linear-gradient(145deg,#FFFEFC,#F8EEF0);color:#76536b;font:inherit;cursor:pointer"><b>Основная программа · 399 ₽</b><p style="margin:9px 0 0;color:#76536b;font-size:14px;line-height:1.6;font-weight:500">Этапы 8–15 — <span style="color:#9a496f;font-weight:700">120 вопросов</span>. Все восемь тем по одной цене.</p><p style="margin:8px 0 0;color:#9a496f;font-size:12px;font-weight:700">Нажмите, чтобы перейти к оплате →</p></button>
+      <button id="purchaseDistanceMainCard" type="button" style="display:block;width:100%;padding:14px 16px;margin:12px 0;border:1px solid #C9DDED;border-radius:16px;text-align:left;background:linear-gradient(135deg,#F1F7FC,#E6F0F9);color:#315B7B;font:inherit;cursor:pointer"><b>✈️ Коллекция «На расстоянии» · 149 ₽</b><p style="margin:9px 0 0;color:#52718C;font-size:14px;line-height:1.6;font-weight:500">Два этапа — «На расстоянии» и «Сквозь стены». Всего <b>30 вопросов</b> о близости, звонках, ожидании встреч и общем будущем.</p><p style="margin:8px 0 0;color:#52718C;font-size:12px;font-weight:700">Нажмите, чтобы перейти к оплате →</p></button>
     </div>
     <div id="purchaseDistanceOffer" hidden><button id="purchaseDistanceCard" type="button" style="display:block;width:100%;padding:16px;margin:12px 0;border:1px solid #C9DDED;border-radius:17px;text-align:left;background:linear-gradient(135deg,#F1F7FC,#E6F0F9);font:inherit;cursor:pointer"><b style="color:#315B7B">✈️ Коллекция «На расстоянии» · 149 ₽</b><p style="margin:9px 0 0;color:#52718C;font-size:14px;line-height:1.6;font-weight:500">Два этапа — «На расстоянии» и «Сквозь стены». Всего <b>30 вопросов</b> о близости, звонках, ожидании встреч и общем будущем.</p><p style="margin:8px 0 0;color:#52718C;font-size:13px;line-height:1.5">Первые два вопроса каждого этапа доступны бесплатно. После покупки все остальные вопросы откроются вам обоим навсегда.</p><p style="margin:8px 0 0;color:#315B7B;font-size:12px;font-weight:700">Нажмите, чтобы перейти к оплате →</p></button></div>
     <p class="paywall-note" id="purchaseNote">Разовая покупка для вас двоих. Доступ останется навсегда ❤️</p>
@@ -1698,6 +1699,7 @@ el("purchaseClose").onclick=closePurchaseModal;
 el("purchaseSingleCard").onclick=function(){startPurchase("block",blk)};
 el("purchaseBundleCard").onclick=function(){startPurchase("bundle",0)};
 el("purchaseDistanceCard").onclick=function(){startPurchase("distance",0)};
+   el("purchaseDistanceMainCard").onclick=function(){startPurchase("distance",0)};
 el("purchaseModal").addEventListener("click",function(e){if(e.target===el("purchaseModal"))closePurchaseModal()});
 el("paywallModal").addEventListener("click",function(e){if(e.target===el("paywallModal"))closePaywall()});
 el("paywallUnlock").onclick=startTelegramBotFlow;
@@ -1776,7 +1778,7 @@ function openPurchaseModal(){
 }
 function startPurchase(productId,block){
   if(!ROOM||MODE!=="room"){if(el("purchaseNote"))el("purchaseNote").textContent="Сначала откройте вашу общую комнату.";return}
-  var buttons=["purchaseSingleCard","purchaseBundleCard","purchaseDistanceCard"].map(el).filter(Boolean);
+  var buttons=["purchaseSingleCard","purchaseBundleCard","purchaseDistanceCard","purchaseDistanceMainCard"].map(el).filter(Boolean);
   buttons.forEach(function(button){button.disabled=true});
   if(el("purchaseNote"))el("purchaseNote").textContent="Готовим безопасный переход к оплате…";
   var idempotencyKey=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+"_"+Math.random().toString(36).slice(2)).replace(/-/g,"");
