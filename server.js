@@ -44,7 +44,7 @@ try {
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || "@zhenazekaa";
-const TELEGRAM_BRIDGE_URL = String(process.env.TELEGRAM_BRIDGE_URL || "https://naedine-telegram-access.onrender.com").replace(/\\/+$/, "");
+const TELEGRAM_BRIDGE_URL = String(process.env.TELEGRAM_BRIDGE_URL || "https://naedine-telegram-access.onrender.com").replace(/\/+$/, "");
 const TELEGRAM_BRIDGE_SECRET = process.env.TELEGRAM_BRIDGE_SECRET || "";
 const WEBHOOK_KEY = crypto.createHash("sha256").update("naedine-webhook:" + BOT_TOKEN).digest("hex");
 const BACKEND_PUBLIC_URL = String(process.env.BACKEND_PUBLIC_URL || "").replace(/\/+$/, "");
