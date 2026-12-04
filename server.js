@@ -804,14 +804,22 @@ app.post("/api/purchase/checkout", async (req, res) => {
       }
       const invoiceId = String(Date.now()) + String(crypto.randomInt(100, 1000));
       const outSum = product.amount.toFixed(2);
+      // Return the buyer to the exact room they purchased from.
+      // The room code is already validated by coupleContext and is safe to place in the return URL.
+      const successUrl2 = "https://naedine-love.github.io/full-k7x2m9.html?r=" + encodeURIComponent(ctx.roomCode);
+      const successUrl2Method = "GET";
+      // Robokassa requires SuccessUrl2 and SuccessUrl2Method in the signature
+      // modifier sequence whenever these parameters are sent.
       const signature = crypto.createHash("md5")
-        .update(merchantLogin + ":" + outSum + ":" + invoiceId + ":" + password1, "utf8")
+        .update(merchantLogin + ":" + outSum + ":" + invoiceId + ":" + successUrl2 + ":" + successUrl2Method + ":" + password1, "utf8")
         .digest("hex");
       const params = new URLSearchParams({
         MerchantLogin: merchantLogin,
         OutSum: outSum,
         InvId: invoiceId,
         Description: "Наедине — " + product.title,
+        SuccessUrl2: successUrl2,
+        SuccessUrl2Method: successUrl2Method,
         SignatureValue: signature,
         Culture: "ru"
       });
