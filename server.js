@@ -411,7 +411,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
         String(chat.username || "").toLowerCase() === String(CHANNEL_ID).replace(/^@/, "").toLowerCase();
       if (targetChannel && change.new_chat_member && change.new_chat_member.user) {
         const telegramId = String(change.new_chat_member.user.id || "");
-        if (/^\\d{1,20}$/.test(telegramId)) {
+        if (/^\d{1,20}$/.test(telegramId)) {
           const subscribed = isSubscribedMember(change.new_chat_member);
           await saveMembership(telegramId, subscribed, "chat_member_update");
         }
