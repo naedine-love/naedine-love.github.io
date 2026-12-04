@@ -44,6 +44,7 @@ try {
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || "@zhenazekaa";
+const TELEGRAM_BRIDGE_SECRET = process.env.TELEGRAM_BRIDGE_SECRET || "";
 const WEBHOOK_KEY = crypto.createHash("sha256").update("naedine-webhook:" + BOT_TOKEN).digest("hex");
 const WEBHOOK_URL = "https://naedine-telegram-access.onrender.com/telegram/webhook/" + WEBHOOK_KEY;
 const SESSION_TTL_MS = 10 * 60 * 1000;
@@ -106,6 +107,30 @@ async function getMembership(telegramId) {
   return member.status === "creator" || member.status === "administrator" ||
     member.status === "member" || (member.status === "restricted" && member.is_member === true);
 }
+
+function bridgeAuthorized(req) {
+  const supplied = Buffer.from(String(req.get("x-naedine-bridge-secret") || ""));
+  const expected = Buffer.from(TELEGRAM_BRIDGE_SECRET);
+  return !!expected.length && supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
+app.post("/internal/telegram/membership", async (req, res) => {
+  if (!bridgeAuthorized(req)) return res.sendStatus(401);
+  const telegramId = String(req.body && req.body.telegramId || "");
+  if (!/^\\d{1,20}$/.test(telegramId)) return sendError(res, 400, "invalid_telegram_id", "Некорректный Telegram ID.");
+  try { return res.json({ ok: true, subscribed: await getMembership(telegramId) }); }
+  catch (error) { return sendError(res, error.code === "bot_not_admin" ? 503 : 502, error.code || "telegram_api_error", error.message); }
+});
+app.post("/internal/telegram/health", async (req, res) => {
+  if (!bridgeAuthorized(req)) return res.sendStatus(401);
+  try {
+    const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/getWebhookInfo");
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.ok) return res.status(502).json({ ok: false, telegramApiReachable: true, error: result.description || "telegram_api_error" });
+    return res.json({ ok: true, telegramApiReachable: true, webhookConfigured: !!(result.result && result.result.url) });
+  } catch (_error) {
+    return res.status(502).json({ ok: false, telegramApiReachable: false, error: "telegram_connection_failed" });
+  }
+});
 function privateTelegramRef(uid) {
   return admin.firestore().doc("users/" + uid + "/private/telegram");
 }
