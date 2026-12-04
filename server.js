@@ -116,7 +116,7 @@ function bridgeAuthorized(req) {
 app.post("/internal/telegram/membership", async (req, res) => {
   if (!bridgeAuthorized(req)) return res.sendStatus(401);
   const telegramId = String(req.body && req.body.telegramId || "");
-  if (!/^\\d{1,20}$/.test(telegramId)) return sendError(res, 400, "invalid_telegram_id", "Некорректный Telegram ID.");
+  if (!/^\d{1,20}$/.test(telegramId)) return sendError(res, 400, "invalid_telegram_id", "Некорректный Telegram ID.");
   try { return res.json({ ok: true, subscribed: await getMembership(telegramId) }); }
   catch (error) { return sendError(res, error.code === "bot_not_admin" ? 503 : 502, error.code || "telegram_api_error", error.message); }
 });
