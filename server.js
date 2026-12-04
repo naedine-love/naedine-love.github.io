@@ -44,6 +44,8 @@ try {
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || "@zhenazekaa";
+const TELEGRAM_BRIDGE_URL = String(process.env.TELEGRAM_BRIDGE_URL || "https://naedine-telegram-access.onrender.com").replace(/\\/+$/, "");
+const TELEGRAM_BRIDGE_SECRET = process.env.TELEGRAM_BRIDGE_SECRET || "";
 const WEBHOOK_KEY = crypto.createHash("sha256").update("naedine-webhook:" + BOT_TOKEN).digest("hex");
 const BACKEND_PUBLIC_URL = String(process.env.BACKEND_PUBLIC_URL || "").replace(/\/+$/, "");
 const WEBHOOK_URL = BACKEND_PUBLIC_URL ? BACKEND_PUBLIC_URL + "/telegram/webhook/" + WEBHOOK_KEY : "";
@@ -67,7 +69,7 @@ function sendError(res, status, code, message) {
   return res.status(status).json({ ok: false, code, message });
 }
 function requireConfig(res) {
-  if (!firebaseReady || !BOT_TOKEN || !questions) {
+  if (!firebaseReady || !TELEGRAM_BRIDGE_URL || !TELEGRAM_BRIDGE_SECRET || !questions) {
     sendError(res, 503, "server_not_configured", "Сервер проверки ещё не настроен.");
     return false;
   }
@@ -86,26 +88,21 @@ async function firebaseUser(req, res) {
   }
 }
 async function getMembership(telegramId) {
-  const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/getChatMember", {
+  if (!TELEGRAM_BRIDGE_URL || !TELEGRAM_BRIDGE_SECRET) {
+    const error = new Error("Telegram bridge is not configured."); error.code = "telegram_bridge_not_configured"; throw error;
+  }
+  const response = await fetch(TELEGRAM_BRIDGE_URL + "/internal/telegram/membership", {
     method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: CHANNEL_ID, user_id: Number(telegramId) })
+    headers: { "content-type": "application/json", "x-naedine-bridge-secret": TELEGRAM_BRIDGE_SECRET },
+    body: JSON.stringify({ telegramId: String(telegramId) })
   });
-  const result = await response.json();
+  const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.ok) {
-    const description = String(result.description || "");
-    if (/not enough rights|chat not found|member list is inaccessible/i.test(description)) {
-      const error = new Error("Боту нужны права администратора канала.");
-      error.code = "bot_not_admin";
-      throw error;
-    }
-    const error = new Error("Telegram временно не смог проверить подписку.");
-    error.code = "telegram_api_error";
+    const error = new Error(String(result.message || result.error || "Render не смог проверить подписку."));
+    error.code = String(result.code || "telegram_bridge_error");
     throw error;
   }
-  const member = result.result || {};
-  return member.status === "creator" || member.status === "administrator" ||
-    member.status === "member" || (member.status === "restricted" && member.is_member === true);
+  return result.subscribed === true;
 }
 function privateTelegramRef(uid) {
   return admin.firestore().doc("users/" + uid + "/private/telegram");
@@ -309,66 +306,37 @@ app.get("/health", (_req, res) => {
   res.json({
     ok: true,
     firebaseConfigured: firebaseReady,
-    telegramConfigured: !!BOT_TOKEN,
+    telegramConfigured: !!(TELEGRAM_BRIDGE_URL && TELEGRAM_BRIDGE_SECRET),
     questionsConfigured: !!questions,
     ydbConfigured: ydbStore.isConfigured()
   });
 });
 
 app.get("/api/telegram/diagnostics", async (_req, res) => {
-  if (!BOT_TOKEN) {
-    return res.status(503).json({ ok: false, telegramConfigured: false, error: "telegram_not_configured" });
+  if (!TELEGRAM_BRIDGE_URL || !TELEGRAM_BRIDGE_SECRET) {
+    return res.status(503).json({ ok: false, telegramConfigured: false, error: "telegram_bridge_not_configured" });
   }
   try {
-    const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/getWebhookInfo");
+    const response = await fetch(TELEGRAM_BRIDGE_URL + "/internal/telegram/health", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-naedine-bridge-secret": TELEGRAM_BRIDGE_SECRET },
+      body: "{}"
+    });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok || !result.ok || !result.result) {
-      return res.status(502).json({
-        ok: false,
-        telegramConfigured: true,
-        telegramApiReachable: true,
-        error: "telegram_api_error",
-        description: String(result.description || "Telegram не вернул сведения о webhook.").replaceAll(BOT_TOKEN, "[REDACTED]").replaceAll(WEBHOOK_KEY, "[REDACTED]")
-      });
-    }
-    const info = result.result;
-    return res.json({
-      ok: true,
+    return res.status(response.status).json({
+      ok: response.ok && result.ok === true,
       telegramConfigured: true,
-      telegramApiReachable: true,
-      webhook: {
-        configured: !!info.url,
-        pendingUpdateCount: Number(info.pending_update_count || 0),
-        ipAddress: info.ip_address || null,
-        lastErrorDate: info.last_error_date || null,
-        lastErrorMessage: info.last_error_message
-          ? String(info.last_error_message).replaceAll(BOT_TOKEN, "[REDACTED]").replaceAll(WEBHOOK_KEY, "[REDACTED]").replaceAll(WEBHOOK_URL, "[REDACTED]")
-          : null,
-        maxConnections: info.max_connections || null,
-        allowedUpdates: info.allowed_updates || []
-      }
+      telegramApiReachable: result.telegramApiReachable === true,
+      telegramHandledBy: "Render",
+      webhookConfigured: result.webhookConfigured === true,
+      error: result.error || null
     });
-  } catch (error) {
-    const cause = error && error.cause ? error.cause : {};
-    console.error("Telegram diagnostics request failed:", JSON.stringify({
-      name: String(error && error.name || "Error"),
-      code: String(error && error.code || ""),
-      causeCode: String(cause.code || ""),
-      syscall: String(cause.syscall || ""),
-      hostname: String(cause.hostname || "")
-    }));
-    return res.status(502).json({
-      ok: false,
-      telegramConfigured: true,
-      telegramApiReachable: false,
-      error: "telegram_connection_failed",
-      causeCode: String(cause.code || error && error.code || "unknown")
-    });
+  } catch (_error) {
+    return res.status(502).json({ ok: false, telegramConfigured: true, telegramApiReachable: false, telegramHandledBy: "Render", error: "render_bridge_unreachable" });
   }
 });
 
 
-// Временная проверка исходящего доступа из Yandex Cloud без использования секретов.
 app.get("/api/network/diagnostics", async (_req, res) => {
   const dns = require("node:dns").promises;
   const tls = require("node:tls");
@@ -1335,6 +1303,5 @@ async function configureWebhook() {
   }
 }
 app.listen(process.env.PORT || 10000, "0.0.0.0", () => {
-  console.log("Naedine Telegram access API started");
-  configureWebhook();
+  console.log("Naedine Yandex API started; Telegram requests are delegated to Render");
 });
