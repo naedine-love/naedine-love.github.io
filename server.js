@@ -69,7 +69,7 @@ function sendError(res, status, code, message) {
   return res.status(status).json({ ok: false, code, message });
 }
 function requireConfig(res) {
-  if (!firebaseReady || !TELEGRAM_BRIDGE_URL || !TELEGRAM_BRIDGE_SECRET || !questions) {
+  if (!firebaseReady || !questions) {
     sendError(res, 503, "server_not_configured", "Сервер проверки ещё не настроен.");
     return false;
   }
@@ -88,21 +88,22 @@ async function firebaseUser(req, res) {
   }
 }
 async function getMembership(telegramId) {
-  if (!TELEGRAM_BRIDGE_URL || !TELEGRAM_BRIDGE_SECRET) {
-    const error = new Error("Telegram bridge is not configured."); error.code = "telegram_bridge_not_configured"; throw error;
-  }
-  const response = await fetch(TELEGRAM_BRIDGE_URL + "/internal/telegram/membership", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-naedine-bridge-secret": TELEGRAM_BRIDGE_SECRET },
-    body: JSON.stringify({ telegramId: String(telegramId) })
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok || !result.ok) {
-    const error = new Error(String(result.message || result.error || "Render не смог проверить подписку."));
-    error.code = String(result.code || "telegram_bridge_error");
+  const id = String(telegramId || "");
+  if (!/^\\d{1,20}$/.test(id)) {
+    const error = new Error("Не удалось определить Telegram ID.");
+    error.code = "invalid_telegram_id";
     throw error;
   }
-  return result.subscribed === true;
+  // Render maintains this cache from successful Telegram API checks and
+  // Telegram chat_member updates. Yandex reads Firebase directly, avoiding
+  // the unreliable Yandex-to-Render TLS route.
+  const snap = await admin.firestore().collection("telegramMemberships").doc(id).get();
+  if (!snap.exists || typeof snap.data().subscribed !== "boolean") {
+    const error = new Error("Статус подписки ещё не синхронизирован. Повторно подтвердите Telegram через бота.");
+    error.code = "telegram_membership_not_synced";
+    throw error;
+  }
+  return snap.data().subscribed === true;
 }
 function privateTelegramRef(uid) {
   return admin.firestore().doc("users/" + uid + "/private/telegram");
