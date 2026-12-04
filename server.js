@@ -85,6 +85,19 @@ async function firebaseUser(req, res) {
     return null;
   }
 }
+function membershipRef(telegramId) {
+  return admin.firestore().collection("telegramMemberships").doc(String(telegramId));
+}
+async function saveMembership(telegramId, subscribed, source) {
+  await membershipRef(telegramId).set({
+    telegramId: String(telegramId), subscribed: subscribed === true,
+    source: String(source || "telegram_api"), updatedAt: Date.now()
+  }, { merge: true });
+}
+function isSubscribedMember(member) {
+  return member.status === "creator" || member.status === "administrator" ||
+    member.status === "member" || (member.status === "restricted" && member.is_member === true);
+}
 async function getMembership(telegramId) {
   const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/getChatMember", {
     method: "POST",
@@ -103,9 +116,9 @@ async function getMembership(telegramId) {
     error.code = "telegram_api_error";
     throw error;
   }
-  const member = result.result || {};
-  return member.status === "creator" || member.status === "administrator" ||
-    member.status === "member" || (member.status === "restricted" && member.is_member === true);
+  const subscribed = isSubscribedMember(result.result || {});
+  await saveMembership(telegramId, subscribed, "telegram_api");
+  return subscribed;
 }
 
 function bridgeAuthorized(req) {
@@ -391,6 +404,20 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
   res.sendStatus(200);
   try {
     const update = req.body || {};
+    if (update.chat_member) {
+      const change = update.chat_member;
+      const chat = change.chat || {};
+      const targetChannel = String(chat.id || "") === String(CHANNEL_ID) ||
+        String(chat.username || "").toLowerCase() === String(CHANNEL_ID).replace(/^@/, "").toLowerCase();
+      if (targetChannel && change.new_chat_member && change.new_chat_member.user) {
+        const telegramId = String(change.new_chat_member.user.id || "");
+        if (/^\\d{1,20}$/.test(telegramId)) {
+          const subscribed = isSubscribedMember(change.new_chat_member);
+          await saveMembership(telegramId, subscribed, "chat_member_update");
+        }
+      }
+      return;
+    }
     if (update.callback_query) {
       const query = update.callback_query;
       const callbackData = String(query.data || "");
@@ -1268,7 +1295,7 @@ async function configureWebhook() {
       body: JSON.stringify({
         url: WEBHOOK_URL,
         secret_token: WEBHOOK_KEY,
-        allowed_updates: ["message", "callback_query"]
+        allowed_updates: ["message", "callback_query", "chat_member"]
       })
     });
     const result = await response.json();
