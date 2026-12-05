@@ -163,6 +163,14 @@ async function listRecords(collectionPath, limit = 500) {
   return (sets && sets[0] || []).map(row => ({ id: String(row.document_id), data: JSON.parse(String(row.payload)) }));
 }
 
+async function countRecords() {
+  await ensureSchema();
+  const runQuery = await getSql();
+  const sets = await runQuery`SELECT COUNT(*) AS total FROM naedine_records`;
+  const row = sets && sets[0] && sets[0][0];
+  return row ? Number(row.total) : 0;
+}
+
 async function saveMigrationState(migrationId, status, cursor, processedCount) {
   const id = String(migrationId || "");
   if (!/^[a-zA-Z0-9._-]{1,120}$/.test(id)) throw new Error("Invalid migration ID");
@@ -226,5 +234,5 @@ function close() {
 module.exports = {
   isConfigured, ping, close, describeError, ensureSchema,
   getRecord, putRecord, deleteRecord, listRecords,
-  saveMigrationState, getMigrationState
+  saveMigrationState, getMigrationState, countRecords
 };
