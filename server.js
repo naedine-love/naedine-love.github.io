@@ -1272,6 +1272,120 @@ app.post("/api/couple/notifications/read", async (req, res) => {
   }
 });
 
+
+/*
+ * Resumable Firestore -> YDB shadow migration.
+ * Firestore remains the source of truth; this endpoint only copies documents.
+ */
+const FIRESTORE_YDB_MIGRATION_ID = "firestore-full-v1";
+let migrationBatchRunning = false;
+
+async function runFirestoreYdbMigrationBatch(maxDocuments = 50) {
+  if (migrationBatchRunning) {
+    const current = await ydbStore.getMigrationState(FIRESTORE_YDB_MIGRATION_ID);
+    return { status: "running", processedCount: current ? current.processedCount : 0, busy: true };
+  }
+  migrationBatchRunning = true;
+  try {
+    await ydbStore.ensureSchema();
+    const db = admin.firestore();
+    let state = await ydbStore.getMigrationState(FIRESTORE_YDB_MIGRATION_ID);
+    if (state && state.status === "completed") {
+      return { status: "completed", processedCount: state.processedCount, remainingCollections: 0 };
+    }
+
+    let queue;
+    let processedCount = state ? state.processedCount : 0;
+    if (state && state.cursor) {
+      try { queue = JSON.parse(state.cursor); } catch { throw new Error("Migration cursor is corrupted"); }
+      if (!Array.isArray(queue)) throw new Error("Migration cursor is invalid");
+    } else {
+      const roots = await db.listCollections();
+      queue = roots.map(collection => ({ path: collection.path, after: null }));
+    }
+
+    let processedThisBatch = 0;
+    const batchLimit = Math.max(1, Math.min(50, Number(maxDocuments) || 50));
+    while (queue.length && processedThisBatch < batchLimit) {
+      const current = queue.shift();
+      if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
+        throw new Error("Invalid collection cursor");
+      }
+      const pageSize = Math.min(25, batchLimit - processedThisBatch);
+      let query = db.collection(current.path)
+        .orderBy(admin.firestore.FieldPath.documentId())
+        .limit(pageSize);
+      if (current.after) query = query.startAfter(String(current.after));
+      const snapshot = await query.get();
+      let lastId = null;
+
+      for (const document of snapshot.docs) {
+        await ydbStore.putRecord(current.path, document.id, document.data());
+        lastId = document.id;
+        processedCount++;
+        processedThisBatch++;
+
+        const children = await document.ref.listCollections();
+        for (const child of children) {
+          queue.push({ path: child.path, after: null });
+        }
+      }
+
+      if (snapshot.size === pageSize && lastId) {
+        queue.unshift({ path: current.path, after: lastId });
+      }
+    }
+
+    const status = queue.length ? "running" : "completed";
+    await ydbStore.saveMigrationState(
+      FIRESTORE_YDB_MIGRATION_ID,
+      status,
+      queue.length ? JSON.stringify(queue) : null,
+      processedCount
+    );
+    return {
+      status,
+      processedCount,
+      processedThisBatch,
+      remainingCollections: queue.length
+    };
+  } finally {
+    migrationBatchRunning = false;
+  }
+}
+
+app.post("/api/admin/ydb-migration/run", adminAuthorized, async (req, res) => {
+  if (!firebaseReady || !ydbStore.isConfigured()) {
+    return sendError(res, 503, "migration_not_configured", "Firebase или YDB ещё не настроены.");
+  }
+  try {
+    const result = await runFirestoreYdbMigrationBatch(50);
+    return res.json({ ok: true, migration: result });
+  } catch (error) {
+    console.error("Firestore to YDB migration batch failed:", error.message);
+    const previous = await ydbStore.getMigrationState(FIRESTORE_YDB_MIGRATION_ID).catch(() => null);
+    await ydbStore.saveMigrationState(
+      FIRESTORE_YDB_MIGRATION_ID,
+      "failed",
+      previous && previous.cursor ? previous.cursor : null,
+      previous ? previous.processedCount : 0
+    ).catch(() => {});
+    return sendError(res, 503, "migration_batch_failed", "Пакет переноса не завершился. Можно безопасно повторить запуск.");
+  }
+});
+
+app.get("/api/admin/ydb-migration/status", adminAuthorized, async (_req, res) => {
+  try {
+    const state = await ydbStore.getMigrationState(FIRESTORE_YDB_MIGRATION_ID);
+    return res.json({
+      ok: true,
+      migration: state || { status: "not_started", processedCount: 0, cursor: null }
+    });
+  } catch (error) {
+    return sendError(res, 503, "migration_status_failed", "Не удалось получить состояние переноса.");
+  }
+});
+
 async function configureWebhook() {
   if (!BOT_TOKEN || !WEBHOOK_URL) return;
   try {
