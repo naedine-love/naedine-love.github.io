@@ -1280,7 +1280,7 @@ app.post("/api/couple/notifications/read", async (req, res) => {
 const FIRESTORE_YDB_MIGRATION_ID = "firestore-full-v1";
 let migrationBatchRunning = false;
 
-async function runFirestoreYdbMigrationBatch(maxDocuments = 5) {
+async function runFirestoreYdbMigrationBatch(maxDocuments = 1) {
   if (migrationBatchRunning) {
     const current = await ydbStore.getMigrationState(FIRESTORE_YDB_MIGRATION_ID);
     return { status: "running", processedCount: current ? current.processedCount : 0, busy: true };
@@ -1302,38 +1302,61 @@ async function runFirestoreYdbMigrationBatch(maxDocuments = 5) {
     } else {
       const roots = await db.listCollections();
       queue = roots.map(collection => ({ path: collection.path, after: null }));
+      // Persist the discovered roots before doing document work.
+      await ydbStore.saveMigrationState(
+        FIRESTORE_YDB_MIGRATION_ID, "running", JSON.stringify(queue), processedCount
+      );
     }
 
     let processedThisBatch = 0;
-    const batchLimit = Math.max(1, Math.min(5, Number(maxDocuments) || 5));
-    while (queue.length && processedThisBatch < batchLimit) {
+    let collectionSteps = 0;
+    const batchLimit = Math.max(1, Math.min(1, Number(maxDocuments) || 1));
+    const maxCollectionSteps = 5;
+
+    while (queue.length && processedThisBatch < batchLimit && collectionSteps < maxCollectionSteps) {
       const current = queue.shift();
+      collectionSteps++;
       if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
         throw new Error("Invalid collection cursor");
       }
-      const pageSize = Math.min(25, batchLimit - processedThisBatch);
+
       let query = db.collection(current.path)
         .orderBy(admin.firestore.FieldPath.documentId())
-        .limit(pageSize);
+        .limit(1);
       if (current.after) query = query.startAfter(String(current.after));
       const snapshot = await query.get();
-      let lastId = null;
 
-      for (const document of snapshot.docs) {
-        await ydbStore.putRecord(current.path, document.id, document.data());
-        lastId = document.id;
-        processedCount++;
-        processedThisBatch++;
-
-        const children = await document.ref.listCollections();
-        for (const child of children) {
-          queue.push({ path: child.path, after: null });
-        }
+      if (!snapshot.docs.length) {
+        // Empty/exhausted collection: persist its removal from the queue.
+        await ydbStore.saveMigrationState(
+          FIRESTORE_YDB_MIGRATION_ID, "running", JSON.stringify(queue), processedCount
+        );
+        continue;
       }
 
-      if (snapshot.size === pageSize && lastId) {
-        queue.unshift({ path: current.path, after: lastId });
+      const document = snapshot.docs[0];
+      // UPSERT makes replay safe if a timeout happens before the checkpoint write.
+      await ydbStore.putRecord(current.path, document.id, document.data());
+      const children = await document.ref.listCollections();
+
+      // Keep this collection at the head so its next document is resumed first.
+      // Children are queued once this document and its child list are both durable.
+      const nextQueue = [];
+      if (snapshot.size === 1) {
+        nextQueue.push({ path: current.path, after: document.id });
       }
+      nextQueue.push(...queue);
+      for (const child of children) nextQueue.push({ path: child.path, after: null });
+
+      processedCount++;
+      processedThisBatch++;
+      await ydbStore.saveMigrationState(
+        FIRESTORE_YDB_MIGRATION_ID,
+        "running",
+        JSON.stringify(nextQueue),
+        processedCount
+      );
+      queue = nextQueue;
     }
 
     const status = queue.length ? "running" : "completed";
@@ -1347,7 +1370,8 @@ async function runFirestoreYdbMigrationBatch(maxDocuments = 5) {
       status,
       processedCount,
       processedThisBatch,
-      remainingCollections: queue.length
+      remainingCollections: queue.length,
+      collectionSteps
     };
   } finally {
     migrationBatchRunning = false;
