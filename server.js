@@ -57,7 +57,7 @@ function sha256(value) { return crypto.createHash("sha256").update(String(value)
 function adminAuthorized(req, res, next) {
   const match = String(req.get("x-naedine-admin-token") || "").trim();
   if (!match) return sendError(res, 401, "admin_auth_required", "Сначала войдите через Telegram.");
-  const ref = admin.firestore().collection("adminSessions").doc(sha256(match[1]));
+  const ref = admin.firestore().collection("adminSessions").doc(sha256(match));
   ref.get().then(snap => {
     if (!snap.exists || Number(snap.data().expiresAt) < Date.now()) return sendError(res, 401, "admin_session_expired", "Сессия завершилась. Войдите ещё раз.");
     req.adminSessionRef = ref;
