@@ -244,5 +244,6 @@ function close() {
 module.exports = {
   isConfigured, ping, close, describeError, ensureSchema,
   getRecord, putRecord, deleteRecord, listRecords,
-  saveMigrationState, getMigrationState, countRecords, listAllRecordKeys
+  saveMigrationState, getMigrationState, countRecords, listAllRecordKeys,
+  validateKey
 };
