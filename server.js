@@ -414,25 +414,6 @@ app.get("/api/network/diagnostics", async (_req, res) => {
   res.json({ ok: true, tests });
 });
 
-let ydbSmokeTestUsed = false;
-const YDB_SMOKE_TOKEN_SHA256 = "e9ea5fec1cbfb594a406cb18fdc6579e3df96b268b06d62bf886f4520e221618";
-app.get("/internal/ydb-smoke/:token", async (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  res.setHeader("Referrer-Policy", "no-referrer");
-  const supplied = Buffer.from(sha256(String(req.params.token || "")), "hex");
-  const expected = Buffer.from(YDB_SMOKE_TOKEN_SHA256, "hex");
-  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return res.sendStatus(404);
-  if (ydbSmokeTestUsed) return res.status(410).json({ ok: false, message: "This temporary diagnostic link has already been used." });
-  ydbSmokeTestUsed = true;
-  try {
-    const result = await ydbStore.smokeTest();
-    return res.status(result.ok ? 200 : 503).json(result);
-  } catch (error) {
-    console.error("YDB smoke test failed:", JSON.stringify(ydbStore.describeError(error)));
-    return res.status(503).json({ ok: false, error: ydbStore.describeError(error) });
-  }
-});
-
 app.get("/health/ydb", async (_req, res) => {
   if (!ydbStore.isConfigured()) {
     return res.status(503).json({ ok: false, ydbConfigured: false, ydbConnected: false });
