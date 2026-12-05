@@ -55,7 +55,7 @@ const ADMIN_CHALLENGE_TTL_MS = 2 * 60 * 1000;
 const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 function sha256(value) { return crypto.createHash("sha256").update(String(value)).digest("hex"); }
 function adminAuthorized(req, res, next) {
-  const match = String(req.get("authorization") || "").match(/^Bearer (.+)$/i);
+  const match = String(req.get("x-naedine-admin-token") || "").trim();
   if (!match) return sendError(res, 401, "admin_auth_required", "Сначала войдите через Telegram.");
   const ref = admin.firestore().collection("adminSessions").doc(sha256(match[1]));
   ref.get().then(snap => {
