@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Перенос данных — Наедине</title>
+<style>
+:root{color-scheme:light;--ink:#30283b;--muted:#756d80;--line:#e9e3ef;--accent:#8068a8;--soft:#f7f3fa}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;background:linear-gradient(145deg,#faf7fc,#f2eef8);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}
+main{max-width:620px;margin:6vh auto;background:#fff;border:1px solid var(--line);border-radius:24px;padding:28px;box-shadow:0 18px 60px #39284b12}
+h1{font-size:24px;margin:0 0 8px}p{color:var(--muted);margin:8px 0 18px}.note{padding:14px 16px;background:var(--soft);border-radius:14px;font-size:14px}
+button,.link{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border:0;border-radius:13px;background:var(--accent);color:white;font:600 15px system-ui;text-decoration:none;cursor:pointer;margin:8px 8px 0 0}
+button:disabled{opacity:.55;cursor:wait}.secondary{background:#eee8f4;color:var(--ink)}
+#status{margin-top:20px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;min-height:52px;white-space:pre-wrap}
+small{display:block;color:var(--muted);margin-top:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>Перенос данных «Наедине»</h1>
+<p>Закрытая служебная страница для переноса документов из Firestore в YDB.</p>
+<div class="note">Firebase остаётся рабочей базой во время переноса. Эта процедура только копирует документы в YDB, не удаляет и не изменяет исходные данные.</div>
+<div id="controls"><button id="login">Войти через Telegram</button></div>
+<div id="status" role="status">Ожидается вход администратора.</div>
+<small>Страница доступна только администраторам, чей Telegram ID добавлен в серверный список доступа.</small>
+</main>
+<script>
+(function(){
+"use strict";
+const API="https://bbah6qt4vvkh3h5nls27.containers.yandexcloud.net";
+let token="",busy=false;
+const controls=document.getElementById("controls"),status=document.getElementById("status");
+function say(value){status.textContent=value}
+function button(label,fn,secondary){const b=document.createElement("button");b.textContent=label;if(secondary)b.className="secondary";b.onclick=fn;controls.appendChild(b);return b}
+async function request(path,options){const response=await fetch(API+path,Object.assign({headers:Object.assign({"Content-Type":"application/json"},token?{"Authorization":"Bearer "+token}:{})},options||{}));let data={};try{data=await response.json()}catch{}if(!response.ok||data.ok===false)throw new Error(data.message||("Ошибка запроса: "+response.status));return data}
+async function refreshStatus(){const data=await request("/api/admin/ydb-migration/status");const m=data.migration||{};say("Состояние: "+m.status+"\nПеренесено документов: "+(m.processedCount||0));return m}
+async function run(){if(busy)return;busy=true;const b=Array.from(controls.querySelectorAll("button")).find(x=>x.textContent==="Начать / продолжить перенос");if(b)b.disabled=true;try{let m=await refreshStatus();while(m.status!=="completed"){const data=await request("/api/admin/ydb-migration/run",{method:"POST",body:"{}"});m=data.migration||{};say("Состояние: "+m.status+"\nПеренесено всего: "+(m.processedCount||0)+"\nЗа этот пакет: "+(m.processedThisBatch||0)+"\nКоллекций в очереди: "+(m.remainingCollections||0));if(m.status==="failed")throw new Error("Пакет остановился. Нажмите «Продолжить» — курсор сохранён.");if(m.busy)await new Promise(r=>setTimeout(r,1500));}say("Готово. Перенесено документов: "+(m.processedCount||0)+". Исходная база Firebase не изменена.");}catch(e){say("Перенос приостановлен. "+e.message+"\nМожно безопасно продолжить позже.");}finally{busy=false;if(b)b.disabled=false}}
+document.getElementById("login").onclick=async function(){this.disabled=true;try{const start=await request("/api/admin/login/start",{method:"POST",body:"{}"});say("Подтвердите вход в Telegram-боте. После подтверждения вернитесь на эту страницу.");const a=document.createElement("a");a.className="link";a.href=start.botUrl;a.target="_blank";a.rel="noopener";a.textContent="Открыть Telegram для подтверждения";controls.appendChild(a);const until=Date.now()+120000;while(Date.now()<until){await new Promise(r=>setTimeout(r,2000));const check=await request("/api/admin/login/status?challengeId="+encodeURIComponent(start.challengeId));if(check.status==="approved"&&check.token){token=check.token;controls.innerHTML="";button("Начать / продолжить перенос",run);button("Проверить состояние",refreshStatus,true);say("Вход подтверждён. Можно запускать перенос.");return}}throw new Error("Время подтверждения истекло. Начните вход заново.");}catch(e){say(e.message);this.disabled=false}};
+})();
+</script>
+</body>
+</html>
