@@ -14,11 +14,11 @@ function isConfigured() {
 
 function safeDiagnosticString(value) {
   return String(value == null ? "" : value)
-    .replace(/-----BEGIN [^-]*PRIVATE KEY-----[\\s\\S]*?-----END [^-]*PRIVATE KEY-----/gi, "[REDACTED PRIVATE KEY]")
-    .replace(/(private_key\\s*[:=]\\s*["']?)[^"',\\s}]+/gi, "$1[REDACTED]")
-    .replace(/\\bBearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b/g, "[REDACTED JWT]")
-    .replace(/((?:token|secret|password|authorization)\\s*[:=]\\s*["']?)[^"'\\s,}]+/gi, "$1[REDACTED]")
+    .replace(/-----BEGIN [^-]*PRIVATE KEY-----[\s\\S]*?-----END [^-]*PRIVATE KEY-----/gi, "[REDACTED PRIVATE KEY]")
+    .replace(/(private_key\s*[:=]\s*["']?)[^"',\s}]+/gi, "$1[REDACTED]")
+    .replace(/\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi, "Bearer [REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[REDACTED JWT]")
+    .replace(/((?:token|secret|password|authorization)\s*[:=]\s*["']?)[^"'\s,}]+/gi, "$1[REDACTED]")
     .slice(0, 4000);
 }
 
@@ -36,7 +36,7 @@ function describeError(error) {
       syscall: safeDiagnosticString(current.syscall || ""),
       hostname: safeDiagnosticString(current.hostname || "")
     };
-    if (current.stack) item.stack = safeDiagnosticString(String(current.stack).split("\\n").slice(0, 12).join("\\n"));
+    if (current.stack) item.stack = safeDiagnosticString(String(current.stack).split("\n").slice(0, 12).join("\n"));
     chain.push(item);
     current = current.cause;
   }
@@ -107,7 +107,7 @@ async function ensureSchema() {
 }
 
 function validateKey(collectionPath, documentId) {
-  const path = String(collectionPath || "").replace(/^\\/+|\\/+$/g, "");
+  const path = String(collectionPath || "").replace(/^\/+|\/+$/g, "");
   const id = String(documentId || "");
   if (!path || path.length > 512 || !id || id.length > 512 || path.includes("..") || id.includes("/")) {
     throw Object.assign(new Error("Invalid YDB document key"), { stage: "validate_document_key" });
@@ -149,7 +149,7 @@ async function deleteRecord(collectionPath, documentId) {
 }
 
 async function listRecords(collectionPath, limit = 500) {
-  const path = String(collectionPath || "").replace(/^\\/+|\\/+$/g, "");
+  const path = String(collectionPath || "").replace(/^\/+|\/+$/g, "");
   if (!path || path.length > 512) throw Object.assign(new Error("Invalid YDB collection path"), { stage: "validate_collection_path" });
   const safeLimit = Math.max(1, Math.min(1000, Math.trunc(Number(limit) || 500)));
   await ensureSchema();
