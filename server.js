@@ -1280,7 +1280,7 @@ app.post("/api/couple/notifications/read", async (req, res) => {
 const FIRESTORE_YDB_MIGRATION_ID = "firestore-full-v1";
 let migrationBatchRunning = false;
 
-async function runFirestoreYdbMigrationBatch(maxDocuments = 50) {
+async function runFirestoreYdbMigrationBatch(maxDocuments = 5) {
   if (migrationBatchRunning) {
     const current = await ydbStore.getMigrationState(FIRESTORE_YDB_MIGRATION_ID);
     return { status: "running", processedCount: current ? current.processedCount : 0, busy: true };
@@ -1305,7 +1305,7 @@ async function runFirestoreYdbMigrationBatch(maxDocuments = 50) {
     }
 
     let processedThisBatch = 0;
-    const batchLimit = Math.max(1, Math.min(50, Number(maxDocuments) || 50));
+    const batchLimit = Math.max(1, Math.min(5, Number(maxDocuments) || 5));
     while (queue.length && processedThisBatch < batchLimit) {
       const current = queue.shift();
       if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
@@ -1359,7 +1359,7 @@ app.post("/api/admin/ydb-migration/run", adminAuthorized, async (req, res) => {
     return sendError(res, 503, "migration_not_configured", "Firebase или YDB ещё не настроены.");
   }
   try {
-    const result = await runFirestoreYdbMigrationBatch(50);
+    const result = await runFirestoreYdbMigrationBatch(5);
     return res.json({ ok: true, migration: result });
   } catch (error) {
     console.error("Firestore to YDB migration batch failed:", error.message);
