@@ -1493,6 +1493,73 @@ app.get("/api/admin/ydb-migration/count-status", adminAuthorized, async (_req, r
   }
 });
 
+
+// Read-only reconciliation: compare Firestore document keys with YDB keys.
+// No payloads are returned and neither database is modified.
+app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) => {
+  if (!firebaseReady || !ydbStore.isConfigured()) {
+    return sendError(res, 503, "compare_not_configured", "Firebase или YDB ещё не настроены.");
+  }
+  try {
+    await ydbStore.ensureSchema();
+    const db = admin.firestore();
+    const firestoreKeys = new Set();
+    const collectionCounts = {};
+    const queue = (await db.listCollections()).map(collection => ({ path: collection.path, after: null }));
+    const deadline = Date.now() + 3 * 60 * 1000;
+    let scanned = 0;
+    while (queue.length && Date.now() < deadline) {
+      const current = queue.shift();
+      if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
+        throw new Error("Invalid compare cursor");
+      }
+      let query = db.collection(current.path)
+        .orderBy(admin.firestore.FieldPath.documentId())
+        .limit(100);
+      if (current.after) query = query.startAfter(String(current.after));
+      const snapshot = await query.get();
+      if (!snapshot.docs.length) continue;
+      for (const document of snapshot.docs) {
+        const key = current.path + "\\u0000" + document.id;
+        firestoreKeys.add(key);
+        collectionCounts[current.path] = (collectionCounts[current.path] || 0) + 1;
+        scanned++;
+        const children = await document.ref.listCollections();
+        for (const child of children) queue.push({ path: child.path, after: null });
+      }
+      if (snapshot.docs.length === 100) {
+        queue.unshift({ path: current.path, after: snapshot.docs[snapshot.docs.length - 1].id });
+      }
+    }
+    if (queue.length) return sendError(res, 504, "compare_timeout", "Проверка не успела завершиться. Данные не изменены; повторите проверку.");
+    const ydbKeys = await ydbStore.listAllRecordKeys();
+    const toKey = item => item.collectionPath + "\\u0000" + item.documentId;
+    const ydbSet = new Set(ydbKeys.map(toKey));
+    const extraInYdb = ydbKeys.filter(item => !firestoreKeys.has(toKey(item)));
+    const missingInYdb = Array.from(firestoreKeys).filter(key => !ydbSet.has(key)).map(key => {
+      const split = key.indexOf("\\u0000");
+      return { collectionPath: key.slice(0, split), documentId: key.slice(split + 1) };
+    });
+    const extraByCollection = {};
+    for (const item of extraInYdb) extraByCollection[item.collectionPath] = (extraByCollection[item.collectionPath] || 0) + 1;
+    return res.json({
+      ok: true,
+      comparison: {
+        firestoreCount: firestoreKeys.size,
+        ydbCount: ydbKeys.length,
+        matchingCount: firestoreKeys.size - missingInYdb.length,
+        extraInYdb,
+        missingInYdb,
+        firestoreByCollection: collectionCounts,
+        extraYdbByCollection: extraByCollection
+      }
+    });
+  } catch (error) {
+    console.error("Firestore/YDB comparison failed:", error.message);
+    return sendError(res, 503, "compare_failed", "Не удалось сравнить базы. Данные не изменены.");
+  }
+});
+
 app.post("/api/admin/ydb-migration/run", adminAuthorized, async (req, res) => {
   if (!firebaseReady || !ydbStore.isConfigured()) {
     return sendError(res, 503, "migration_not_configured", "Firebase или YDB ещё не настроены.");
