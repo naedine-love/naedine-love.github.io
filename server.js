@@ -1378,6 +1378,119 @@ async function runFirestoreYdbMigrationBatch(maxDocuments = 1) {
   }
 }
 
+
+/*
+ * Independent read-only Firestore inventory. Its cursor is stored under a
+ * separate migration ID and never changes the actual migration checkpoint.
+ */
+const FIRESTORE_YDB_COUNT_ID = "firestore-count-v1";
+let migrationCountRunning = false;
+
+async function runFirestoreYdbCountBatch() {
+  if (migrationCountRunning) {
+    const current = await ydbStore.getMigrationState(FIRESTORE_YDB_COUNT_ID);
+    return { status: "running", sourceDocumentCount: current ? current.processedCount : 0, busy: true };
+  }
+  migrationCountRunning = true;
+  try {
+    await ydbStore.ensureSchema();
+    const db = admin.firestore();
+    let state = await ydbStore.getMigrationState(FIRESTORE_YDB_COUNT_ID);
+    if (state && state.status === "completed") {
+      return {
+        status: "completed",
+        sourceDocumentCount: state.processedCount,
+        ydbDocumentCount: await ydbStore.countRecords(),
+        remainingCollections: 0
+      };
+    }
+
+    let queue;
+    let scannedCount = state ? state.processedCount : 0;
+    if (state && state.cursor) {
+      try { queue = JSON.parse(state.cursor); } catch { throw new Error("Count cursor is corrupted"); }
+      if (!Array.isArray(queue)) throw new Error("Count cursor is invalid");
+    } else {
+      const roots = await db.listCollections();
+      queue = roots.map(collection => ({ path: collection.path, after: null }));
+      await ydbStore.saveMigrationState(FIRESTORE_YDB_COUNT_ID, "running", JSON.stringify(queue), scannedCount);
+    }
+
+    let scannedThisBatch = 0;
+    let collectionSteps = 0;
+    while (queue.length && scannedThisBatch < 1 && collectionSteps < 5) {
+      const current = queue.shift();
+      collectionSteps++;
+      if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
+        throw new Error("Invalid count cursor");
+      }
+      let query = db.collection(current.path)
+        .orderBy(admin.firestore.FieldPath.documentId())
+        .limit(1);
+      if (current.after) query = query.startAfter(String(current.after));
+      const snapshot = await query.get();
+      if (!snapshot.docs.length) {
+        await ydbStore.saveMigrationState(FIRESTORE_YDB_COUNT_ID, "running", JSON.stringify(queue), scannedCount);
+        continue;
+      }
+      const document = snapshot.docs[0];
+      const children = await document.ref.listCollections();
+      const nextQueue = [];
+      if (snapshot.size === 1) nextQueue.push({ path: current.path, after: document.id });
+      nextQueue.push(...queue);
+      for (const child of children) nextQueue.push({ path: child.path, after: null });
+      scannedCount++;
+      scannedThisBatch++;
+      await ydbStore.saveMigrationState(FIRESTORE_YDB_COUNT_ID, "running", JSON.stringify(nextQueue), scannedCount);
+      queue = nextQueue;
+    }
+
+    const status = queue.length ? "running" : "completed";
+    await ydbStore.saveMigrationState(
+      FIRESTORE_YDB_COUNT_ID, status, queue.length ? JSON.stringify(queue) : null, scannedCount
+    );
+    return {
+      status,
+      sourceDocumentCount: scannedCount,
+      ydbDocumentCount: await ydbStore.countRecords(),
+      scannedThisBatch,
+      remainingCollections: queue.length,
+      collectionSteps
+    };
+  } finally {
+    migrationCountRunning = false;
+  }
+}
+
+app.post("/api/admin/ydb-migration/count", adminAuthorized, async (_req, res) => {
+  if (!firebaseReady || !ydbStore.isConfigured()) {
+    return sendError(res, 503, "count_not_configured", "Firebase или YDB ещё не настроены.");
+  }
+  try {
+    return res.json({ ok: true, count: await runFirestoreYdbCountBatch() });
+  } catch (error) {
+    console.error("Firestore inventory batch failed:", error.message);
+    return sendError(res, 503, "count_batch_failed", "Подсчёт приостановлен. Сохранённый курсор можно безопасно продолжить.");
+  }
+});
+
+app.get("/api/admin/ydb-migration/count-status", adminAuthorized, async (_req, res) => {
+  try {
+    const state = await ydbStore.getMigrationState(FIRESTORE_YDB_COUNT_ID);
+    return res.json({
+      ok: true,
+      count: {
+        status: state ? state.status : "not_started",
+        sourceDocumentCount: state ? state.processedCount : 0,
+        ydbDocumentCount: await ydbStore.countRecords(),
+        remainingCollections: state && state.cursor ? (JSON.parse(state.cursor).length || 0) : 0
+      }
+    });
+  } catch (error) {
+    return sendError(res, 503, "count_status_failed", "Не удалось получить состояние подсчёта.");
+  }
+});
+
 app.post("/api/admin/ydb-migration/run", adminAuthorized, async (req, res) => {
   if (!firebaseReady || !ydbStore.isConfigured()) {
     return sendError(res, 503, "migration_not_configured", "Firebase или YDB ещё не настроены.");
