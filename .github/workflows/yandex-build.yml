@@ -5,6 +5,8 @@ on:
     branches: ["yandex-cloud-migration"]
     paths:
       - "server.js"
+      - "telegram-id.js"
+      - "test/**"
       - "ydb-store.js"
       - "questions/**"
       - "package.json"
@@ -32,6 +34,8 @@ jobs:
         run: |
           node --check server.js
           node --check ydb-store.js
+          node --check telegram-id.js
+          npm test
 
       - name: Install Yandex Cloud CLI
         run: |
