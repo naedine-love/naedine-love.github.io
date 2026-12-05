@@ -1310,10 +1310,11 @@ async function runFirestoreYdbMigrationBatch(maxDocuments = 1) {
 
     let processedThisBatch = 0;
     let collectionSteps = 0;
-    const batchLimit = Math.max(1, Math.min(1, Number(maxDocuments) || 1));
-    const maxCollectionSteps = 5;
+    const batchLimit = Math.max(1, Math.min(100000, Number(maxDocuments) || 100000));
+    const maxCollectionSteps = 10000;
+    const batchDeadline = Date.now() + 5 * 60 * 1000;
 
-    while (queue.length && processedThisBatch < batchLimit && collectionSteps < maxCollectionSteps) {
+    while (queue.length && processedThisBatch < batchLimit && collectionSteps < maxCollectionSteps && Date.now() < batchDeadline) {
       const current = queue.shift();
       collectionSteps++;
       if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
@@ -1418,7 +1419,8 @@ async function runFirestoreYdbCountBatch() {
 
     let scannedThisBatch = 0;
     let collectionSteps = 0;
-    while (queue.length && scannedThisBatch < 1 && collectionSteps < 5) {
+    const batchDeadline = Date.now() + 5 * 60 * 1000;
+    while (queue.length && scannedThisBatch < 100000 && collectionSteps < 10000 && Date.now() < batchDeadline) {
       const current = queue.shift();
       collectionSteps++;
       if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
@@ -1496,7 +1498,7 @@ app.post("/api/admin/ydb-migration/run", adminAuthorized, async (req, res) => {
     return sendError(res, 503, "migration_not_configured", "Firebase или YDB ещё не настроены.");
   }
   try {
-    const result = await runFirestoreYdbMigrationBatch(5);
+    const result = await runFirestoreYdbMigrationBatch(100000);
     return res.json({ ok: true, migration: result });
   } catch (error) {
     console.error("Firestore to YDB migration batch failed:", error.message);
