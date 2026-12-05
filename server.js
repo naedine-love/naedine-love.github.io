@@ -415,7 +415,7 @@ app.get("/api/network/diagnostics", async (_req, res) => {
 });
 
 let ydbSmokeTestUsed = false;
-const YDB_SMOKE_TOKEN_SHA256 = "f5e66e06f9c8da941efdc21879b3e8b40c3109f91f87f245569243a5c264d559";
+const YDB_SMOKE_TOKEN_SHA256 = "e9ea5fec1cbfb594a406cb18fdc6579e3df96b268b06d62bf886f4520e221618";
 app.get("/internal/ydb-smoke/:token", async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Referrer-Policy", "no-referrer");
