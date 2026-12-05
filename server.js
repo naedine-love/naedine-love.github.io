@@ -19,7 +19,7 @@ app.use((req, res, next) => {
   if (!origin || origin === "https://naedine-love.github.io") {
     res.setHeader("Access-Control-Allow-Origin", origin || "https://naedine-love.github.io");
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Naedine-Admin-Token");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   }
   if (req.method === "OPTIONS") return res.sendStatus(204);
