@@ -170,9 +170,18 @@ async function saveMigrationState(migrationId, status, cursor, processedCount) {
   if (!["pending", "running", "completed", "failed"].includes(state)) throw new Error("Invalid migration status");
   await ensureSchema();
   const runQuery = await getSql();
-  await runQuery`UPSERT INTO naedine_migrations
-    (migration_id, status, cursor, processed_count, updated_at)
-    VALUES (${id}, ${state}, ${cursor == null ? null : String(cursor)}, ${new Uint64(BigInt(Math.max(0, Math.trunc(Number(processedCount) || 0))))}, ${new Uint64(BigInt(Date.now()))})`;
+  const count = new Uint64(BigInt(Math.max(0, Math.trunc(Number(processedCount) || 0))));
+  const updatedAt = new Uint64(BigInt(Date.now()));
+  if (cursor == null) {
+    await runQuery`UPSERT INTO naedine_migrations
+      (migration_id, status, cursor, processed_count, updated_at)
+      VALUES (${id}, ${state}, CAST(NULL AS Utf8), ${count}, ${updatedAt})`;
+  } else {
+    const cursorValue = String(cursor);
+    await runQuery`UPSERT INTO naedine_migrations
+      (migration_id, status, cursor, processed_count, updated_at)
+      VALUES (${id}, ${state}, ${cursorValue}, ${count}, ${updatedAt})`;
+  }
   return true;
 }
 
