@@ -14,6 +14,7 @@
     "firebase-admin": "^13.5.0",
     "@ydbjs/core": "^6.3.1",
     "@ydbjs/query": "^6.3.0",
-    "@ydbjs/auth-yandex-cloud": "^0.2.0"
+    "@ydbjs/auth-yandex-cloud": "^0.2.0",
+    "@ydbjs/value": "^6.3.0"
   }
 }
