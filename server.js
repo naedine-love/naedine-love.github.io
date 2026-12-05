@@ -2,6 +2,7 @@ const express = require("express");
 const crypto = require("node:crypto");
 const admin = require("firebase-admin");
 const ydbStore = require("./ydb-store");
+const { isValidTelegramId } = require("./telegram-id");
 
 // Keep the original question wording in source control rather than an environment
 // variable, which is limited to 4096 characters by Yandex Serverless Containers.
