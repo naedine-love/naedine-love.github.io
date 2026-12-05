@@ -1312,7 +1312,7 @@ async function runFirestoreYdbMigrationBatch(maxDocuments = 1) {
     let collectionSteps = 0;
     const batchLimit = Math.max(1, Math.min(100000, Number(maxDocuments) || 100000));
     const maxCollectionSteps = 10000;
-    const batchDeadline = Date.now() + 5 * 60 * 1000;
+    const batchDeadline = Date.now() + 4 * 60 * 1000;
 
     while (queue.length && processedThisBatch < batchLimit && collectionSteps < maxCollectionSteps && Date.now() < batchDeadline) {
       const current = queue.shift();
@@ -1419,7 +1419,7 @@ async function runFirestoreYdbCountBatch() {
 
     let scannedThisBatch = 0;
     let collectionSteps = 0;
-    const batchDeadline = Date.now() + 5 * 60 * 1000;
+    const batchDeadline = Date.now() + 4 * 60 * 1000;
     while (queue.length && scannedThisBatch < 100000 && collectionSteps < 10000 && Date.now() < batchDeadline) {
       const current = queue.shift();
       collectionSteps++;
