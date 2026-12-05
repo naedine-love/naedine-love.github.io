@@ -1,6 +1,7 @@
 "use strict";
 
 let driver = null;
+let Uint64 = null;
 let sql = null;
 let initPromise = null;
 let schemaPromise = null;
@@ -55,9 +56,10 @@ async function getSql() {
     const keyData = JSON.parse(process.env.YDB_SERVICE_ACCOUNT_KEY_JSON);
     if (!keyData || !keyData.service_account_id || !keyData.id || !keyData.private_key) throw new Error("YDB service account key is incomplete");
     stage = "load_ydb_sdk";
-    const [{ Driver }, { query }, { ServiceAccountCredentialsProvider }] = await Promise.all([
-      import("@ydbjs/core"), import("@ydbjs/query"), import("@ydbjs/auth-yandex-cloud")
+    const [{ Driver }, { query }, { ServiceAccountCredentialsProvider }, primitive] = await Promise.all([
+      import("@ydbjs/core"), import("@ydbjs/query"), import("@ydbjs/auth-yandex-cloud"), import("@ydbjs/value/primitive")
     ]);
+    Uint64 = primitive.Uint64;
     stage = "create_credentials_provider";
     const credentialsProvider = new ServiceAccountCredentialsProvider(keyData);
     stage = "create_driver";
@@ -135,7 +137,7 @@ async function putRecord(collectionPath, documentId, value) {
   const runQuery = await getSql();
   await runQuery`UPSERT INTO naedine_records
     (collection_path, document_id, payload, updated_at)
-    VALUES (${key.collectionPath}, ${key.documentId}, ${payload}, ${BigInt(Date.now())})`;
+    VALUES (${key.collectionPath}, ${key.documentId}, ${payload}, ${new Uint64(BigInt(Date.now()))})`;
   return true;
 }
 
@@ -157,7 +159,7 @@ async function listRecords(collectionPath, limit = 500) {
   const sets = await runQuery`SELECT document_id, payload FROM naedine_records
     WHERE collection_path = ${path}
     ORDER BY document_id
-    LIMIT ${BigInt(safeLimit)}`;
+    LIMIT ${new Uint64(BigInt(safeLimit))}`;
   return (sets && sets[0] || []).map(row => ({ id: String(row.document_id), data: JSON.parse(String(row.payload)) }));
 }
 
@@ -170,7 +172,7 @@ async function saveMigrationState(migrationId, status, cursor, processedCount) {
   const runQuery = await getSql();
   await runQuery`UPSERT INTO naedine_migrations
     (migration_id, status, cursor, processed_count, updated_at)
-    VALUES (${id}, ${state}, ${cursor == null ? null : String(cursor)}, ${BigInt(Math.max(0, Math.trunc(Number(processedCount) || 0)))}, ${BigInt(Date.now())})`;
+    VALUES (${id}, ${state}, ${cursor == null ? null : String(cursor)}, ${new Uint64(BigInt(Math.max(0, Math.trunc(Number(processedCount) || 0))))}, ${new Uint64(BigInt(Date.now()))})`;
   return true;
 }
 
