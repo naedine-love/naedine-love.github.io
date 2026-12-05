@@ -90,7 +90,7 @@ async function firebaseUser(req, res) {
 }
 async function getMembership(telegramId) {
   const id = String(telegramId || "");
-  if (!/^\\d{1,20}$/.test(id)) {
+  if (!isValidTelegramId(id)) {
     const error = new Error("Не удалось определить Telegram ID.");
     error.code = "invalid_telegram_id";
     throw error;
