@@ -73,11 +73,7 @@ async function getSql() {
       ]);
 
     stage = "create_credentials_provider";
-    const credentialsProvider = new ServiceAccountCredentialsProvider({
-      id: keyData.service_account_id,
-      keyId: keyData.id,
-      privateKey: keyData.private_key
-    });
+    const credentialsProvider = new ServiceAccountCredentialsProvider(keyData);
 
     stage = "create_driver";
     const nextDriver = new Driver(connectionString, { credentialsProvider });
