@@ -6,6 +6,7 @@ on:
     paths:
       - "server.js"
       - "telegram-id.js"
+      - "room-store.js"
       - "test/**"
       - "ydb-store.js"
       - "questions/**"
@@ -35,6 +36,7 @@ jobs:
           node --check server.js
           node --check ydb-store.js
           node --check telegram-id.js
+          node --check room-store.js
           npm test
 
       - name: Install Yandex Cloud CLI
