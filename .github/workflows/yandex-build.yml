@@ -28,6 +28,11 @@ jobs:
       - name: Checkout migration branch
         uses: actions/checkout@v4
 
+      - name: Validate backend JavaScript
+        run: |
+          node --check server.js
+          node --check ydb-store.js
+
       - name: Install Yandex Cloud CLI
         run: |
           curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash
