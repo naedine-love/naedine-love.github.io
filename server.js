@@ -422,7 +422,7 @@ app.get("/health/ydb", async (_req, res) => {
     await ydbStore.ping();
     return res.json({ ok: true, ydbConfigured: true, ydbConnected: true });
   } catch (error) {
-    console.error("YDB health check failed:", error && error.name ? error.name : "Error");
+    console.error("YDB health check failed:", JSON.stringify(ydbStore.describeError(error)));
     return res.status(503).json({ ok: false, ydbConfigured: true, ydbConnected: false });
   }
 });
