@@ -1,7 +1,5 @@
 "use strict";
 
-const crypto = require("node:crypto");
-
 let driver = null;
 let sql = null;
 let initPromise = null;
@@ -114,43 +112,6 @@ async function ping() {
   }
 }
 
-async function smokeTest() {
-  const table = "naedine_backend_smoke_test_20261205";
-  const testId = "smoke-" + crypto.randomBytes(12).toString("hex");
-  const testValue = "YDB_WRITE_READ_TEST";
-  const result = { tableCreated: false, writeOk: false, readOk: false, valueMatches: false, rowDeleted: false, tableDropped: false };
-  let runQuery;
-  try {
-    runQuery = await getSql();
-    await runQuery`CREATE TABLE naedine_backend_smoke_test_20261205 (id Utf8 NOT NULL, value Utf8, PRIMARY KEY (id))`;
-    result.tableCreated = true;
-    await runQuery`UPSERT INTO naedine_backend_smoke_test_20261205 (id, value) VALUES (${testId}, ${testValue})`;
-    result.writeOk = true;
-    const resultSets = await runQuery`SELECT id, value FROM naedine_backend_smoke_test_20261205 WHERE id = ${testId}`;
-    const row = resultSets && resultSets[0] && resultSets[0][0];
-    if (!row) throw Object.assign(new Error("YDB smoke test SELECT returned no row"), { stage: "smoke_read" });
-    result.readOk = true;
-    const actualValue = Array.isArray(row) ? row[1] : row.value;
-    result.valueMatches = actualValue === testValue;
-    if (!result.valueMatches) throw Object.assign(new Error("YDB smoke test value did not match"), { stage: "smoke_compare" });
-  } catch (error) {
-    result.error = describeError(error);
-  } finally {
-    if (result.tableCreated && runQuery) {
-      try {
-        await runQuery`DELETE FROM naedine_backend_smoke_test_20261205 WHERE id = ${testId}`;
-        result.rowDeleted = true;
-      } catch (error) { result.cleanupError = describeError(error); }
-      try {
-        await runQuery`DROP TABLE naedine_backend_smoke_test_20261205`;
-        result.tableDropped = true;
-      } catch (error) { result.cleanupError = describeError(error); }
-    }
-  }
-  result.ok = result.tableCreated && result.writeOk && result.readOk && result.valueMatches && result.rowDeleted && result.tableDropped;
-  return result;
-}
-
 function close() {
   if (driver) {
     driver.close();
@@ -160,4 +121,4 @@ function close() {
   }
 }
 
-module.exports = { isConfigured, ping, smokeTest, close, describeError };
+module.exports = { isConfigured, ping, close, describeError };
