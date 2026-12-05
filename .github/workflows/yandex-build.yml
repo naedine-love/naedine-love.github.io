@@ -179,6 +179,10 @@ jobs:
               if key in revision and revision[key] is not None:
                   request[key] = revision[key]
 
+          # Allow long-running checkpointed migration requests up to the
+          # Serverless Containers maximum. The worker yields every 5 minutes.
+          request["executionTimeout"] = "3600s"
+
           pathlib.Path(output_path).write_text(json.dumps(request))
           PY
 
