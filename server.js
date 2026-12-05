@@ -1277,7 +1277,7 @@ app.post("/api/couple/notifications/read", async (req, res) => {
  * Resumable Firestore -> YDB shadow migration.
  * Firestore remains the source of truth; this endpoint only copies documents.
  */
-const FIRESTORE_YDB_MIGRATION_ID = "firestore-full-v1";
+const FIRESTORE_YDB_MIGRATION_ID = "firestore-full-v2";
 let migrationBatchRunning = false;
 
 async function runFirestoreYdbMigrationBatch(maxDocuments = 1) {
