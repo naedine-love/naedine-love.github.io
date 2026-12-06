@@ -273,7 +273,7 @@ app.post("/internal/telegram/admin-login-approve", async (req, res) => {
   }
   const challengeId = String(req.body && req.body.challengeId || "");
   const telegramId = String(req.body && req.body.telegramId || "");
-  if (!/^[A-Za-z0-9_-]{24,40}$/.test(challengeId) || !/^\\d{1,20}$/.test(telegramId)) {
+  if (!/^[A-Za-z0-9_-]{24,40}$/.test(challengeId) || !/^\d{1,20}$/.test(telegramId)) {
     return sendError(res, 400, "invalid_admin_login_approval", "Некорректный запрос подтверждения.");
   }
   if (!ADMIN_IDS.has(telegramId)) return sendError(res, 403, "admin_not_allowed", "Нет доступа администратора.");
