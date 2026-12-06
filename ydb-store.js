@@ -215,6 +215,51 @@ async function getMigrationState(migrationId) {
     processedCount: Number(row.processed_count), updatedAt: Number(row.updated_at) };
 }
 
+async function runTransaction(callback, options = {}) {
+  if (typeof callback !== "function") throw new TypeError("A transaction callback is required");
+  await ensureSchema();
+  const runQuery = await getSql();
+  return runQuery.begin(options, async tx => {
+    const operations = Object.freeze({
+      async getRecord(collectionPath, documentId) {
+        const key = validateKey(collectionPath, documentId);
+        const sets = await tx`SELECT payload FROM naedine_records
+          WHERE collection_path = ${key.collectionPath} AND document_id = ${key.documentId}`;
+        const row = sets && sets[0] && sets[0][0];
+        return row ? JSON.parse(String(row.payload)) : null;
+      },
+      async putRecord(collectionPath, documentId, value) {
+        const key = validateKey(collectionPath, documentId);
+        const payload = JSON.stringify(value);
+        if (typeof payload !== "string" || payload.length > 4 * 1024 * 1024) {
+          throw Object.assign(new Error("YDB document payload is invalid or too large"), { stage: "validate_payload" });
+        }
+        await tx`UPSERT INTO naedine_records
+          (collection_path, document_id, payload, updated_at)
+          VALUES (${key.collectionPath}, ${key.documentId}, ${payload}, ${new Uint64(BigInt(Date.now()))})`;
+        return true;
+      },
+      async deleteRecord(collectionPath, documentId) {
+        const key = validateKey(collectionPath, documentId);
+        await tx`DELETE FROM naedine_records
+          WHERE collection_path = ${key.collectionPath} AND document_id = ${key.documentId}`;
+        return true;
+      },
+      async listRecords(collectionPath, limit = 500) {
+        const path = String(collectionPath || "").replace(/^\\/+|\\/+$/g, "");
+        if (!path || path.length > 512) throw Object.assign(new Error("Invalid YDB collection path"), { stage: "validate_collection_path" });
+        const safeLimit = Math.max(1, Math.min(1000, Math.trunc(Number(limit) || 500)));
+        const sets = await tx`SELECT document_id, payload FROM naedine_records
+          WHERE collection_path = ${path}
+          ORDER BY document_id
+          LIMIT ${new Uint64(BigInt(safeLimit))}`;
+        return (sets && sets[0] || []).map(row => ({ id: String(row.document_id), data: JSON.parse(String(row.payload)) }));
+      }
+    });
+    return callback(operations);
+  });
+}
+
 async function ping() {
   let stage = "get_sql";
   try {
@@ -245,5 +290,5 @@ module.exports = {
   isConfigured, ping, close, describeError, ensureSchema,
   getRecord, putRecord, deleteRecord, listRecords,
   saveMigrationState, getMigrationState, countRecords, listAllRecordKeys,
-  validateKey
+  validateKey, runTransaction
 };
