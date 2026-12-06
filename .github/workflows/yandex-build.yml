@@ -285,7 +285,7 @@ jobs:
             RESPONSE="$(curl --silent --show-error \
               --user-agent "Mozilla/5.0 (compatible; NaedineYDBHealthCheck/1.0)" \
               "https://bbah6qt4vvkh3h5nls27.containers.yandexcloud.net/health/ydb" || true)"
-            if printf '%s' "$RESPONSE" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("ok") is True and d.get("ydbConnected") is True and d.get("ydbTransactions") is True else 1)' 2>/dev/null; then
+            if printf '%s' "$RESPONSE" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("ok") is True and d.get("ydbConnected") is True and d.get("ydbTransactions") is True and d.get("ydbRollback") is True else 1)' 2>/dev/null; then
               echo "YDB connectivity check passed."
               exit 0
             fi
