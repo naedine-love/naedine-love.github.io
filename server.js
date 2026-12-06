@@ -418,15 +418,16 @@ app.get("/api/network/diagnostics", async (_req, res) => {
 
 app.get("/health/ydb", async (_req, res) => {
   if (!ydbStore.isConfigured()) {
-    return res.status(503).json({ ok: false, ydbConfigured: false, ydbConnected: false, ydbTransactions: false });
+    return res.status(503).json({ ok: false, ydbConfigured: false, ydbConnected: false, ydbTransactions: false, ydbRollback: false });
   }
   try {
     await ydbStore.ping();
     await ydbStore.transactionPing();
-    return res.json({ ok: true, ydbConfigured: true, ydbConnected: true, ydbTransactions: true });
+    await ydbStore.transactionRollbackPing();
+    return res.json({ ok: true, ydbConfigured: true, ydbConnected: true, ydbTransactions: true, ydbRollback: true });
   } catch (error) {
     console.error("YDB health check failed:", JSON.stringify(ydbStore.describeError(error)));
-    return res.status(503).json({ ok: false, ydbConfigured: true, ydbConnected: false, ydbTransactions: false });
+    return res.status(503).json({ ok: false, ydbConfigured: true, ydbConnected: false, ydbTransactions: false, ydbRollback: false });
   }
 });
 
