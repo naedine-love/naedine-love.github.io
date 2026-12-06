@@ -283,16 +283,27 @@ async function transactionPing() {
 async function transactionRollbackPing() {
   const probeId = require("node:crypto").randomUUID();
   const probePath = "health/transaction-rollback-probes";
-  const expectedError = Object.assign(new Error("Expected YDB rollback probe"), { code: "YDB_ROLLBACK_PROBE" });
+  const rollbackMarker = "YDB_ROLLBACK_PROBE:" + probeId;
   let rolledBack = false;
   try {
     await runTransaction(async tx => {
       await tx.putRecord(probePath, probeId, { probeId, value: "must-rollback" });
-      throw expectedError;
+      throw Object.assign(new Error(rollbackMarker), { code: "YDB_ROLLBACK_PROBE" });
     });
   } catch (error) {
-    if (error === expectedError) rolledBack = true;
-    else throw error;
+    // The SDK may wrap callback failures; inspect the cause chain rather than
+    // relying on Error object identity.
+    const seen = new Set();
+    let current = error;
+    while (current && !seen.has(current)) {
+      seen.add(current);
+      if (current.code === "YDB_ROLLBACK_PROBE" || String(current.message || "").includes(rollbackMarker)) {
+        rolledBack = true;
+        break;
+      }
+      current = current.cause;
+    }
+    if (!rolledBack) throw error;
   }
   if (!rolledBack) {
     throw Object.assign(new Error("YDB transaction did not reject the rollback probe"), { stage: "transaction_rollback" });
