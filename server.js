@@ -427,7 +427,7 @@ app.get("/health/ydb", async (_req, res) => {
     return res.json({ ok: true, ydbConfigured: true, ydbConnected: true, ydbTransactions: true, ydbRollback: true });
   } catch (error) {
     console.error("YDB health check failed:", JSON.stringify(ydbStore.describeError(error)));
-    return res.status(503).json({ ok: false, ydbConfigured: true, ydbConnected: false, ydbTransactions: false, ydbRollback: false });
+    return res.status(503).json({ ok: false, ydbConfigured: true, ydbConnected: false, ydbTransactions: false, ydbRollback: false, ydbErrorCode: String(error && error.code || ""), ydbStage: String(error && error.stage || "") });
   }
 });
 
