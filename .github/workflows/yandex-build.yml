@@ -1,5 +1,7 @@
 name: Build and push Naedine backend to Yandex Container Registry
 
+# CI verification refresh: include YDB and Telegram bridge diagnostics after deployment.
+
 on:
   push:
     branches: ["yandex-cloud-migration"]
