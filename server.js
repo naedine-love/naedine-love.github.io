@@ -97,26 +97,32 @@ async function getMembership(telegramId) {
     error.code = "invalid_telegram_id";
     throw error;
   }
-  // Render bridge mirrors verified Telegram membership into YDB. Prefer a
-  // recent YDB value; Firebase remains a temporary fallback during rollout.
+  // YDB is the only membership store. For stale/missing cache entries, ask
+  // the Render bridge to verify the live Telegram membership; the bridge
+  // writes the verified result back through /internal/telegram/membership-sync.
   const cached = await ydbStore.getRecord("telegramMemberships", id).catch(() => null);
   if (cached && typeof cached.subscribed === "boolean" &&
       Number(cached.updatedAt || 0) >= Date.now() - 10 * 60 * 1000) {
     return cached.subscribed === true;
   }
-  const snap = await admin.firestore().collection("telegramMemberships").doc(id).get();
-  if (!snap.exists || typeof snap.data().subscribed !== "boolean") {
-    const error = new Error("Статус подписки ещё не синхронизирован. Повторно подтвердите Telegram через бота.");
-    error.code = "telegram_membership_not_synced";
+  if (!TELEGRAM_BRIDGE_URL || !TELEGRAM_BRIDGE_SECRET) {
+    const error = new Error("Проверка Telegram временно недоступна.");
+    error.code = "telegram_bridge_not_configured";
     throw error;
   }
-  const data = snap.data();
-  await ydbStore.putRecord("telegramMemberships", id, {
-    telegramId: id, subscribed: data.subscribed === true,
-    source: String(data.source || "firebase_fallback"),
-    updatedAt: Number(data.updatedAt || Date.now())
-  }).catch(error => console.error("Telegram membership fallback mirror failed:", error.message));
-  return data.subscribed === true;
+  const response = await fetch(TELEGRAM_BRIDGE_URL + "/internal/telegram/membership", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-naedine-bridge-secret": TELEGRAM_BRIDGE_SECRET },
+    body: JSON.stringify({ telegramId: id }),
+    signal: AbortSignal.timeout(8000)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.ok !== true || typeof result.subscribed !== "boolean") {
+    const error = new Error(result.message || "Не удалось проверить подписку в Telegram.");
+    error.code = result.code || "telegram_membership_check_failed";
+    throw error;
+  }
+  return result.subscribed === true;
 }
 /* Authenticated membership mirror from the Render Telegram bridge. */
 app.post("/internal/telegram/membership-sync", async (req, res) => {
@@ -198,14 +204,7 @@ app.post("/internal/telegram/session/verify", async (req, res) => {
 
 async function getPrivateTelegram(uid) {
   const path = "users/" + String(uid) + "/private";
-  const current = await ydbStore.getRecord(path, "telegram");
-  if (current) return current;
-  // One-time lazy backfill for existing users; keep the Firebase source intact.
-  const legacy = await admin.firestore().doc(path + "/telegram").get();
-  if (!legacy.exists) return null;
-  const data = legacy.data() || {};
-  await ydbStore.putRecord(path, "telegram", data);
-  return data;
+  return ydbStore.getRecord(path, "telegram");
 }
 async function putTelegramEntitlement(uid, value) {
   return ydbStore.putRecord("users/" + String(uid) + "/entitlements", "telegram", value);
