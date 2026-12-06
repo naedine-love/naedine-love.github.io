@@ -118,9 +118,13 @@ test("Firestore-shaped room adapter supports ordered collection reads and transa
 
   const ref = adapter.roomRef.collection("games").doc("guess");
   await adapter.db.runTransaction(async tx => {
-    await tx.set(ref, { started: true });
+    await tx.create(ref, { started: true });
     const read = await tx.get(ref);
     assert.equal(read.data().started, true);
   });
   assert.equal((await ref.get()).data().started, true);
+  await assert.rejects(
+    adapter.db.runTransaction(tx => tx.create(ref, { started: false })),
+    error => error && error.code === "ALREADY_EXISTS"
+  );
 });
