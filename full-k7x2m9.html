@@ -1616,7 +1616,6 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 var FULL=false;
 var PAID_BLOCKS=[];
@@ -1680,7 +1679,7 @@ B[17]=["Чего тебе не хватает больше всего в наш�
 var INTRO="Этот блок для взрослых пар. Отвечайте честно и без осуждения.", BRIDGE="Вы уже узнали друг друга лучше. Дальше пойдёт самое интересное: быт, мечты, близость и то, что вы хотите изменить вместе.";
 var FB_CFG={apiKey:"AIzaSyCnLhxurSJ8s28GWYcjSjNe_pkgkiwTBrw",authDomain:"koloda-app.firebaseapp.com",projectId:"koloda-app",storageBucket:"koloda-app.firebasestorage.app",messagingSenderId:"886064865472",appId:"1:886064865472:web:b1f53db07c5e22ad744d25"};
 var blk=1, list=[], i=0, MODE=null, MEM={}, hideP={1:false,2:false};
-var db=null, UID=null, ROOM=null, DN={}, REV={}, FETCH={}, PRG={}, PRES={}, unsubs=[], finArmed=false, progressTimers={}, presenceTimer=null, typingTimer=null, isTyping=false;
+var UID=null, ROOM=null, DN={}, REV={}, FETCH={}, PRG={}, PRES={}, unsubs=[], finArmed=false, progressTimers={}, presenceTimer=null, typingTimer=null, isTyping=false;
 var COUPLE_STATE=null, coupleSyncTimer=null, couplePanelOpen="", coupleSyncBusy=false, coupleSyncAgain=false;
 var coupleSurpriseIdeaId="";
 var el=function(id){return document.getElementById(id)};
@@ -1717,7 +1716,7 @@ try{ROOM_TRANSFER_QUERY_TOKEN=new URLSearchParams(location.search).get("transfer
 if(ROOM_TRANSFER_QUERY_TOKEN)showRoomLoading("Переносим вход в комнату…","Проверяем защищённую ссылку. Не закрывайте страницу.");
 var authP=Promise.reject(new Error("nofirebase")); authP.catch(function(){});
 try{if(typeof firebase!=="undefined"){
-  firebase.initializeApp(FB_CFG);db=firebase.firestore();
+  firebase.initializeApp(FB_CFG);
   /* Сначала восстанавливаем подтверждённую комнату, и только потом создаём анонимную сессию. */
   authP=firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(async function(){
     if(ROOM_TRANSFER_QUERY_TOKEN){
@@ -2152,7 +2151,7 @@ function showLobby(){
   stopListen();
   el("lobby").style.display="";el("game").style.display="none";
   el("myname").value=sget("nm1");
-  el("controw").style.display=(sget("room")&&db)?"":"none";
+  el("controw").style.display=(sget("room")&&firebase&&firebase.auth().currentUser)?"":"none";
   el("rmsg2").textContent="";
 }
 function journeyPositionKey(mode){
