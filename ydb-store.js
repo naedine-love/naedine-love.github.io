@@ -260,6 +260,25 @@ async function runTransaction(callback, options = {}) {
   });
 }
 
+async function transactionPing() {
+  const probeId = require("node:crypto").randomUUID();
+  const probePath = "health/transaction-probes";
+  const expected = { probeId, value: "ydb-transaction-ok" };
+  return runTransaction(async tx => {
+    await tx.putRecord(probePath, probeId, expected);
+    const actual = await tx.getRecord(probePath, probeId);
+    if (!actual || actual.probeId !== probeId || actual.value !== expected.value) {
+      throw Object.assign(new Error("YDB transaction read-after-write verification failed"), { stage: "transaction_readback" });
+    }
+    await tx.deleteRecord(probePath, probeId);
+    const deleted = await tx.getRecord(probePath, probeId);
+    if (deleted !== null) {
+      throw Object.assign(new Error("YDB transaction delete verification failed"), { stage: "transaction_delete" });
+    }
+    return true;
+  });
+}
+
 async function ping() {
   let stage = "get_sql";
   try {
@@ -290,5 +309,5 @@ module.exports = {
   isConfigured, ping, close, describeError, ensureSchema,
   getRecord, putRecord, deleteRecord, listRecords,
   saveMigrationState, getMigrationState, countRecords, listAllRecordKeys,
-  validateKey, runTransaction
+  validateKey, runTransaction, transactionPing
 };
