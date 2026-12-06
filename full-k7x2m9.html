@@ -1815,7 +1815,7 @@ function telegramApi(path,telegramData){
     return firebase.auth().currentUser.getIdToken(true);
   }).then(function(token){
     var payload=Object.assign({},telegramData||{},{deviceKey:deviceAccessKey()});
-    var apiBase=path==="/api/telegram/access"?ROOM_API_URL:ACCESS_API_URL;
+    var apiBase=ROOM_API_URL;
     return fetch(apiBase+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload)});
   }).then(function(response){return response.json().then(function(data){
     if(!response.ok){var error=new Error(data.message||data.error||"telegram_check_failed");error.code=data.code||"telegram_check_failed";throw error}
