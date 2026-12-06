@@ -1243,7 +1243,7 @@ app.post("/api/couple/idea/toggle", async (req, res) => {
       const had = values.includes(ctx.user.uid);
       const next = had ? values.filter(uid => uid !== ctx.user.uid) : values.concat(ctx.user.uid);
       completed = !had;
-      tx.set(ref, { id: ideaId, [field]: next, updatedAt: Date.now(), updatedBy: ctx.user.uid }, { merge: true });
+      await tx.set(ref, { id: ideaId, [field]: next, updatedAt: Date.now(), updatedBy: ctx.user.uid }, { merge: true });
     });
     if (completed) await addCoupleActivity(ctx, { type: mode === "want" ? "idea_wanted" : "idea_completed", title: mode === "want" ? "Партнёр хочет попробовать идею для свидания" : "Партнёр отметил идею для свидания" });
     return res.json({ ok: true, completed });
@@ -1355,7 +1355,7 @@ app.post("/api/couple/game/guess/start", async (req, res) => {
     await ctx.db.runTransaction(async tx=>{
       const snap=await tx.get(ref),cur=snap.exists?snap.data():null;
       if(!cur||cur.completed||req.body&&req.body.restart===true){
-        state={playerAnswers:{},completedBy:[],rounds:[],completed:false,startedAt:Date.now(),updatedAt:Date.now()};tx.set(ref,state);
+        state={playerAnswers:{},completedBy:[],rounds:[],completed:false,startedAt:Date.now(),updatedAt:Date.now()};await tx.set(ref,state);
       }else state=cur;
     });
     const mine=(state.playerAnswers||{})[ctx.user.uid]||{};
@@ -1382,7 +1382,7 @@ app.post("/api/couple/game/guess/answer", async (req,res)=>{
         next.rounds=Array.from({length:10},(_,i)=>({round:i,answers:{[ctx.user.uid]:playerAnswers[ctx.user.uid][i],[ctx.partnerUid]:playerAnswers[ctx.partnerUid][i]}}));
         next.completed=true;next.completedAt=Date.now();
       }
-      tx.set(ref,next,{merge:true});state=next;
+      await tx.set(ref,next,{merge:true});state=next;
     });
     const mine=(state.playerAnswers||{})[ctx.user.uid]||{};
     return res.json({ok:true,state:{completed:!!state.completed,rounds:state.completed?(state.rounds||[]):[],myAnswers:mine,answeredCount:Object.keys(mine).length,partnerCompleted:(state.completedBy||[]).includes(ctx.partnerUid),completedBy:state.completedBy||[]}});
@@ -1410,7 +1410,7 @@ app.post("/api/couple/game/truth/choose", async (req, res) => {
         pending: { category, kind, prompt, byUid: ctx.user.uid, createdAt: Date.now() },
         history: Array.isArray(current.history) ? current.history : [], updatedAt: Date.now()
       });
-      tx.set(ref, state, { merge: true });
+      await tx.set(ref, state, { merge: true });
     });
     return res.json({ ok: true, state });
   } catch (error) {
