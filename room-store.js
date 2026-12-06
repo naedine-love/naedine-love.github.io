@@ -147,7 +147,7 @@ function createFirestoreRoomAdapter(store = defaultStore, roomCodeValue) {
         return buildQuery(Object.assign({}, next, { filters: next.filters.concat([{ field: String(field), operator, value }]) }));
       },
       async get() {
-        let records = await store.listRecords(path, next.max);
+        let records = await store.listRecords(path, 1000);
         records = records.filter(record => next.filters.every(filter => {
           const actual = record.data && record.data[filter.field];
           switch (filter.operator) {
