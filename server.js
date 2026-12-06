@@ -1725,6 +1725,28 @@ app.post("/api/couple/notifications/read", async (req, res) => {
 });
 
 
+/* User suggestions are stored in YDB; Firebase is used only to verify identity. */
+app.post("/api/suggestions", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const user = await firebaseUser(req, res);
+  if (!user) return;
+  const message = String(req.body && req.body.message || "").trim();
+  const category = String(req.body && req.body.category || "other").trim().slice(0, 40);
+  if (message.length < 5 || message.length > 1000) {
+    return sendError(res, 400, "invalid_suggestion", "Сообщение должно содержать от 5 до 1000 символов.");
+  }
+  try {
+    const id = crypto.randomUUID();
+    await ydbStore.putRecord("suggestions", id, {
+      message, category, uid: String(user.uid), createdAt: Date.now()
+    });
+    return res.status(201).json({ ok: true, id });
+  } catch (error) {
+    console.error("Suggestion save failed:", error.message);
+    return sendError(res, 503, "suggestion_save_failed", "Не удалось отправить пожелание. Попробуйте ещё раз.");
+  }
+});
+
 /*
  * Resumable Firestore -> YDB shadow migration.
  * Firestore remains the source of truth; this endpoint only copies documents.
