@@ -277,3 +277,19 @@ jobs:
           done
           echo "::warning::New image is confirmed ACTIVE in Yandex; CI health URL check was blocked or inconclusive."
           echo "Deployment completed; verify /health from the browser if needed."
+
+      - name: Verify YDB connectivity
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 6); do
+            RESPONSE="$(curl --silent --show-error \
+              --user-agent "Mozilla/5.0 (compatible; NaedineYDBHealthCheck/1.0)" \
+              "https://bbah6qt4vvkh3h5nls27.containers.yandexcloud.net/health/ydb" || true)"
+            if printf '%s' "$RESPONSE" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("ok") is True and d.get("ydbConnected") is True else 1)' 2>/dev/null; then
+              echo "YDB connectivity check passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "YDB connectivity check failed or endpoint returned a non-JSON response."
+          exit 1
