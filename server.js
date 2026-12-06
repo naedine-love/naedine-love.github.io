@@ -2166,22 +2166,55 @@ app.get("/api/admin/ydb-migration/count-status", adminAuthorized, async (_req, r
 });
 
 
-// Read-only reconciliation: compare Firestore document keys with YDB keys.
-// No payloads are returned and neither database is modified.
-app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) => {
-  if (!firebaseReady || !ydbStore.isConfigured()) {
-    return sendError(res, 503, "compare_not_configured", "Firebase или YDB ещё не настроены.");
+/*
+ * Resumable, read-only Firestore/YDB reconciliation.
+ * Each request processes a small batch and checkpoints its cursor in YDB.
+ */
+const FIRESTORE_YDB_COMPARE_ID = "firestore-ydb-compare-v2";
+let compareBatchRunning = false;
+
+async function runFirestoreYdbCompareBatch(maxDocuments = 25) {
+  if (compareBatchRunning) {
+    const current = await ydbStore.getMigrationState(FIRESTORE_YDB_COMPARE_ID);
+    return { status: "running", processedCount: current ? current.processedCount : 0, busy: true };
   }
+  compareBatchRunning = true;
   try {
     await ydbStore.ensureSchema();
     const db = admin.firestore();
-    const firestoreKeys = new Set();
-    const collectionCounts = {};
-    const contentMismatches = [];
-    const volatileCollections = new Set(["adminLoginChallenges", "adminSessions", "telegramLoginSessions", "roomTransfers"]);
-    let contentCompared = 0;
-    let contentMismatchCount = 0;
-    let volatileSkipped = 0;
+    let state = await ydbStore.getMigrationState(FIRESTORE_YDB_COMPARE_ID);
+    if (state && state.status === "completed" && state.cursor) {
+      const completed = JSON.parse(state.cursor);
+      if (completed && completed.comparison) {
+        return { status: "completed", processedCount: state.processedCount, comparison: completed.comparison };
+      }
+    }
+
+    let progress;
+    if (state && state.cursor) {
+      progress = JSON.parse(state.cursor);
+      if (!progress || !Array.isArray(progress.queue) || !Array.isArray(progress.firestoreKeys)) {
+        throw new Error("Compare cursor is invalid");
+      }
+    } else {
+      const roots = await db.listCollections();
+      progress = {
+        queue: roots.map(collection => ({ path: collection.path, after: null })),
+        firestoreKeys: [],
+        collectionCounts: {},
+        contentMismatches: [],
+        contentCompared: 0,
+        contentMismatchCount: 0,
+        volatileSkipped: 0
+      };
+      await ydbStore.saveMigrationState(
+        FIRESTORE_YDB_COMPARE_ID, "running", JSON.stringify(progress), 0
+      );
+    }
+
+    const volatileCollections = new Set([
+      "adminLoginChallenges", "adminSessions", "telegramLoginSessions", "roomTransfers"
+    ]);
     const stableJson = value => {
       const normalized = JSON.parse(JSON.stringify(value == null ? null : value));
       const sort = item => {
@@ -2195,37 +2228,42 @@ app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) 
       };
       return JSON.stringify(sort(normalized));
     };
-    const queue = (await db.listCollections()).map(collection => ({ path: collection.path, after: null }));
-    const deadline = Date.now() + 3 * 60 * 1000;
-    let scanned = 0;
-    while (queue.length && Date.now() < deadline) {
-      const current = queue.shift();
+
+    let processedThisBatch = 0;
+    let collectionSteps = 0;
+    const batchDeadline = Date.now() + 12000;
+    while (progress.queue.length && processedThisBatch < maxDocuments &&
+           collectionSteps < 100 && Date.now() < batchDeadline) {
+      const current = progress.queue.shift();
+      collectionSteps++;
       if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
         throw new Error("Invalid compare cursor");
       }
       let query = db.collection(current.path)
         .orderBy(admin.firestore.FieldPath.documentId())
-        .limit(100);
+        .limit(Math.min(25, maxDocuments - processedThisBatch));
       if (current.after) query = query.startAfter(String(current.after));
       const snapshot = await query.get();
       if (!snapshot.docs.length) continue;
+
       for (const document of snapshot.docs) {
         const key = current.path + "\\u0000" + document.id;
-        firestoreKeys.add(key);
-        collectionCounts[current.path] = (collectionCounts[current.path] || 0) + 1;
-        scanned++;
+        progress.firestoreKeys.push(key);
+        progress.collectionCounts[current.path] = (progress.collectionCounts[current.path] || 0) + 1;
+        processedThisBatch++;
+
         if (volatileCollections.has(current.path) || current.path.endsWith("/migrationMeta")) {
-          volatileSkipped++;
+          progress.volatileSkipped++;
         } else {
           const ydbDocument = await ydbStore.getRecord(current.path, document.id);
           if (ydbDocument !== null) {
             const firestoreJson = stableJson(document.data() || {});
             const ydbJson = stableJson(ydbDocument);
-            contentCompared++;
+            progress.contentCompared++;
             if (firestoreJson !== ydbJson) {
-              contentMismatchCount++;
-              if (contentMismatches.length < 100) {
-                contentMismatches.push({
+              progress.contentMismatchCount++;
+              if (progress.contentMismatches.length < 100) {
+                progress.contentMismatches.push({
                   collectionPath: current.path,
                   documentId: document.id,
                   firestoreHash: sha256(firestoreJson).slice(0, 16),
@@ -2236,42 +2274,76 @@ app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) 
           }
         }
         const children = await document.ref.listCollections();
-        for (const child of children) queue.push({ path: child.path, after: null });
+        for (const child of children) progress.queue.push({ path: child.path, after: null });
       }
-      if (snapshot.docs.length === 100) {
-        queue.unshift({ path: current.path, after: snapshot.docs[snapshot.docs.length - 1].id });
+      if (snapshot.docs.length === Math.min(25, maxDocuments - processedThisBatch + snapshot.docs.length)) {
+        progress.queue.unshift({
+          path: current.path,
+          after: snapshot.docs[snapshot.docs.length - 1].id
+        });
       }
     }
-    if (queue.length) return sendError(res, 504, "compare_timeout", "Проверка не успела завершиться. Данные не изменены; повторите проверку.");
+
+    const processedCount = (state ? Number(state.processedCount || 0) : 0) + processedThisBatch;
+    if (progress.queue.length) {
+      await ydbStore.saveMigrationState(
+        FIRESTORE_YDB_COMPARE_ID, "running", JSON.stringify(progress), processedCount
+      );
+      return {
+        status: "running", processedCount, processedThisBatch,
+        remainingCollections: progress.queue.length
+      };
+    }
+
     const ydbKeys = await ydbStore.listAllRecordKeys();
     const toKey = item => item.collectionPath + "\\u0000" + item.documentId;
+    const firestoreSet = new Set(progress.firestoreKeys);
     const ydbSet = new Set(ydbKeys.map(toKey));
-    const extraInYdb = ydbKeys.filter(item => !firestoreKeys.has(toKey(item)));
-    const missingInYdb = Array.from(firestoreKeys).filter(key => !ydbSet.has(key)).map(key => {
+    const extraInYdb = ydbKeys.filter(item => !firestoreSet.has(toKey(item)));
+    const missingInYdb = progress.firestoreKeys.filter(key => !ydbSet.has(key)).map(key => {
       const split = key.indexOf("\\u0000");
       return { collectionPath: key.slice(0, split), documentId: key.slice(split + 1) };
     });
     const extraByCollection = {};
-    for (const item of extraInYdb) extraByCollection[item.collectionPath] = (extraByCollection[item.collectionPath] || 0) + 1;
-    return res.json({
-      ok: true,
-      comparison: {
-        firestoreCount: firestoreKeys.size,
-        ydbCount: ydbKeys.length,
-        matchingCount: firestoreKeys.size - missingInYdb.length,
-        contentCompared,
-        contentMismatchCount,
-        contentMismatches,
-        volatileSkipped,
-        extraInYdb,
-        missingInYdb,
-        firestoreByCollection: collectionCounts,
-        extraYdbByCollection: extraByCollection
-      }
-    });
+    for (const item of extraInYdb) {
+      extraByCollection[item.collectionPath] = (extraByCollection[item.collectionPath] || 0) + 1;
+    }
+    const comparison = {
+      firestoreCount: progress.firestoreKeys.length,
+      ydbCount: ydbKeys.length,
+      matchingCount: progress.firestoreKeys.length - missingInYdb.length,
+      contentCompared: progress.contentCompared,
+      contentMismatchCount: progress.contentMismatchCount,
+      contentMismatches: progress.contentMismatches,
+      volatileSkipped: progress.volatileSkipped,
+      extraInYdb,
+      missingInYdb,
+      firestoreByCollection: progress.collectionCounts,
+      extraYdbByCollection: extraByCollection
+    };
+    await ydbStore.saveMigrationState(
+      FIRESTORE_YDB_COMPARE_ID, "completed", JSON.stringify({ comparison }), processedCount
+    );
+    return { status: "completed", processedCount, comparison };
+  } finally {
+    compareBatchRunning = false;
+  }
+}
+
+app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (req, res) => {
+  if (!firebaseReady || !ydbStore.isConfigured()) {
+    return sendError(res, 503, "compare_not_configured", "Firebase или YDB ещё не настроены.");
+  }
+  try {
+    const existing = await ydbStore.getMigrationState(FIRESTORE_YDB_COMPARE_ID);
+    if (req.body && req.body.restart === true && existing && existing.status === "completed") {
+      await ydbStore.saveMigrationState(FIRESTORE_YDB_COMPARE_ID, "not_started", null, 0);
+    }
+    const result = await runFirestoreYdbCompareBatch(25);
+    return res.json({ ok: true, ...result });
   } catch (error) {
-    console.error("Firestore/YDB comparison failed:", error.message);
-    return sendError(res, 503, "compare_failed", "Не удалось сравнить базы. Данные не изменены.");
+    console.error("Firestore/YDB comparison batch failed:", error.message);
+    return sendError(res, 503, "compare_failed", "Проверка приостановлена. Сохранённый курсор можно безопасно продолжить.");
   }
 });
 
