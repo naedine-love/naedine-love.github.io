@@ -1211,7 +1211,7 @@ app.post("/api/purchase/robokassa/result", async (req, res) => {
     }
     const roomCode = String(invoice.roomCode || "");
     const orderId = String(invoice.orderId || "");
-    if (!ROOM_CODE_RE.test(roomCode) || !orderId) return reply(400, "invalid invoice");
+    if (!/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(roomCode) || !orderId) return reply(400, "invalid invoice");
     await ydbStore.runTransaction(async tx => {
       const [currentInvoice, order, access] = await Promise.all([
         tx.getRecord("robokassaInvoices", invoiceId),
