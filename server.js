@@ -1481,9 +1481,12 @@ app.post("/api/room/drafts", async (req, res) => {
       ctx.roomRef.collection("drafts").doc((index + 1) + "_" + ctx.user.uid)
     );
     const snapshots = await Promise.all(refs.map(ref => ref.get()));
+    const completed = await Promise.all(Array.from({ length: 17 }, (_, index) =>
+      ctx.roomRef.collection("done").doc((index + 1) + "_" + ctx.user.uid).get()
+    ));
     const drafts = {};
     snapshots.forEach((snap, index) => {
-      if (!snap.exists) return;
+      if (!snap.exists || completed[index].exists) return;
       const data = snap.data() || {};
       if (data.uid === ctx.user.uid && data.block === index + 1) drafts[index + 1] = data.a || {};
     });
