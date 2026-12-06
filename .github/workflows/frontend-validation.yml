@@ -1,0 +1,77 @@
+name: Validate Naedine frontend JavaScript
+
+on:
+  push:
+    branches: ["yandex-cloud-migration"]
+    paths:
+      - "full-k7x2m9.html"
+      - ".github/workflows/frontend-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-inline-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout migration branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Extract and validate inline JavaScript
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import subprocess
+          import tempfile
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.current = None
+                  self.parts = []
+                  self.scripts = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() != "script":
+                      return
+                  attrs = dict(attrs)
+                  script_type = (attrs.get("type") or "").strip().lower()
+                  external = "src" in attrs
+                  is_js = script_type in ("", "text/javascript", "application/javascript",
+                                          "text/ecmascript", "application/ecmascript",
+                                          "module")
+                  self.current = [] if not external and is_js else None
+
+              def handle_data(self, data):
+                  if self.current is not None:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.current is not None:
+                      source = "".join(self.current)
+                      if source.strip():
+                          self.scripts.append(source)
+                      self.current = None
+
+          parser = Scripts()
+          parser.feed(Path("full-k7x2m9.html").read_text(encoding="utf-8"))
+          if not parser.scripts:
+              raise SystemExit("No inline JavaScript blocks found to validate.")
+
+          with tempfile.TemporaryDirectory() as temp:
+              for index, source in enumerate(parser.scripts, 1):
+                  path = Path(temp) / f"inline-{index}.js"
+                  path.write_text(source, encoding="utf-8")
+                  result = subprocess.run(["node", "--check", str(path)])
+                  if result.returncode:
+                      raise SystemExit(f"JavaScript syntax error in inline script #{index}")
+
+          print(f"Validated {len(parser.scripts)} inline JavaScript block(s).")
+          PY
