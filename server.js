@@ -1,6 +1,7 @@
 const express = require("express");
 const crypto = require("node:crypto");
 const admin = require("firebase-admin");
+const { cert } = require("firebase-admin/app");
 
 const questions = (() => {
   try { return JSON.parse(process.env.PROTECTED_QUESTIONS_JSON || "null"); }
@@ -39,7 +40,7 @@ try {
   if (raw) {
     const serviceAccount = JSON.parse(raw);
     admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount),
+      credential: cert(serviceAccount),
       projectId: process.env.FIREBASE_PROJECT_ID || serviceAccount.project_id
     });
     firebaseReady = true;
