@@ -2,6 +2,7 @@ const express = require("express");
 const crypto = require("node:crypto");
 const admin = require("firebase-admin");
 const ydbStore = require("./ydb-store");
+const { createFirestoreRoomAdapter } = require("./room-store");
 const { isValidTelegramId } = require("./telegram-id");
 
 // Keep the original question wording in source control rather than an environment
@@ -667,10 +668,13 @@ async function coupleContext(req, res) {
     sendError(res, 400, "invalid_room", "Проверьте код комнаты.");
     return null;
   }
+  if (!ydbStore.isConfigured()) {
+    sendError(res, 503, "ydb_not_configured", "Хранилище комнаты временно недоступно.");
+    return null;
+  }
   try {
-    const db = admin.firestore();
-    const roomRef = db.collection("rooms").doc(roomCode);
-    const roomSnap = await roomRef.get();
+    const adapter = createFirestoreRoomAdapter(ydbStore, roomCode);
+    const roomSnap = await adapter.roomRef.get();
     if (!roomSnap.exists) {
       sendError(res, 404, "room_not_found", "Комната не найдена.");
       return null;
@@ -685,7 +689,7 @@ async function coupleContext(req, res) {
       sendError(res, 409, "invalid_room_members", "Состав комнаты некорректен.");
       return null;
     }
-    return { db, user, roomRef, room, roomCode, members, partnerUid: members.find(uid => uid !== user.uid) || null };
+    return { db: adapter.db, user, roomRef: adapter.roomRef, room, roomCode, members, partnerUid: members.find(uid => uid !== user.uid) || null };
   } catch (error) {
     console.error("Couple room lookup failed:", error.message);
     sendError(res, 503, "room_lookup_failed", "Не удалось загрузить комнату. Попробуйте ещё раз.");
@@ -697,8 +701,8 @@ function validCoupleDate(value) {
 }
 async function addCoupleActivity(ctx, fields) {
   if (!ctx.partnerUid) return;
-  const ref = ctx.roomRef.collection("activities").doc(crypto.randomUUID());
-  await ref.set({
+  const id = crypto.randomUUID();
+  await ctx.roomRef.collection("activities").doc(id).set({
     toUid: ctx.partnerUid,
     fromUid: ctx.user.uid,
     type: String(fields.type || "activity"),
@@ -1448,7 +1452,13 @@ app.post("/api/couple/notifications/read", async (req, res) => {
     const ref = ctx.roomRef.collection("activities").doc(activityId);
     const snap = await ref.get();
     if (!snap.exists || snap.data().toUid !== ctx.user.uid) return sendError(res, 404, "activity_not_found", "Уведомление не найдено.");
-    await ref.update({ readBy: admin.firestore.FieldValue.arrayUnion(ctx.user.uid) });
+    await ctx.db.runTransaction(async tx => {
+      const fresh = await tx.get(ref);
+      if (!fresh.exists || fresh.data().toUid !== ctx.user.uid) throw new Error("activity_not_found");
+      const readBy = Array.isArray(fresh.data().readBy) ? fresh.data().readBy.slice() : [];
+      if (!readBy.includes(ctx.user.uid)) readBy.push(ctx.user.uid);
+      await tx.set(ref, { readBy }, { merge: true });
+    });
     return res.json({ ok: true });
   } catch (error) {
     console.error("Notification read failed:", error.message);
