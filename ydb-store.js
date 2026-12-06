@@ -279,6 +279,32 @@ async function transactionPing() {
   });
 }
 
+
+async function transactionRollbackPing() {
+  const probeId = require("node:crypto").randomUUID();
+  const probePath = "health/transaction-rollback-probes";
+  const expectedError = Object.assign(new Error("Expected YDB rollback probe"), { code: "YDB_ROLLBACK_PROBE" });
+  let rolledBack = false;
+  try {
+    await runTransaction(async tx => {
+      await tx.putRecord(probePath, probeId, { probeId, value: "must-rollback" });
+      throw expectedError;
+    });
+  } catch (error) {
+    if (error === expectedError) rolledBack = true;
+    else throw error;
+  }
+  if (!rolledBack) {
+    throw Object.assign(new Error("YDB transaction did not reject the rollback probe"), { stage: "transaction_rollback" });
+  }
+  const persisted = await getRecord(probePath, probeId);
+  if (persisted !== null) {
+    await deleteRecord(probePath, probeId).catch(() => {});
+    throw Object.assign(new Error("YDB transaction rollback left a persisted record"), { stage: "transaction_rollback_readback" });
+  }
+  return true;
+}
+
 async function ping() {
   let stage = "get_sql";
   try {
@@ -309,5 +335,5 @@ module.exports = {
   isConfigured, ping, close, describeError, ensureSchema,
   getRecord, putRecord, deleteRecord, listRecords,
   saveMigrationState, getMigrationState, countRecords, listAllRecordKeys,
-  validateKey, runTransaction, transactionPing
+  validateKey, runTransaction, transactionPing, transactionRollbackPing
 };
