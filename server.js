@@ -2167,6 +2167,7 @@ app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) 
     const contentMismatches = [];
     const volatileCollections = new Set(["adminLoginChallenges", "adminSessions", "telegramLoginSessions", "roomTransfers"]);
     let contentCompared = 0;
+    let contentMismatchCount = 0;
     let volatileSkipped = 0;
     const stableJson = value => {
       const normalized = JSON.parse(JSON.stringify(value == null ? null : value));
@@ -2208,13 +2209,16 @@ app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) 
             const firestoreJson = stableJson(document.data() || {});
             const ydbJson = stableJson(ydbDocument);
             contentCompared++;
-            if (firestoreJson !== ydbJson && contentMismatches.length < 100) {
-              contentMismatches.push({
-                collectionPath: current.path,
-                documentId: document.id,
-                firestoreHash: sha256(firestoreJson).slice(0, 16),
-                ydbHash: sha256(ydbJson).slice(0, 16)
-              });
+            if (firestoreJson !== ydbJson) {
+              contentMismatchCount++;
+              if (contentMismatches.length < 100) {
+                contentMismatches.push({
+                  collectionPath: current.path,
+                  documentId: document.id,
+                  firestoreHash: sha256(firestoreJson).slice(0, 16),
+                  ydbHash: sha256(ydbJson).slice(0, 16)
+                });
+              }
             }
           }
         }
@@ -2243,7 +2247,7 @@ app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) 
         ydbCount: ydbKeys.length,
         matchingCount: firestoreKeys.size - missingInYdb.length,
         contentCompared,
-        contentMismatchCount: contentMismatches.length,
+        contentMismatchCount,
         contentMismatches,
         volatileSkipped,
         extraInYdb,
