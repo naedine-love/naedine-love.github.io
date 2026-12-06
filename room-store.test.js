@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { createRoomStore, normalizeRoomCode, normalizeCollectionName, normalizeDocumentId } = require("./room-store");
+const { createRoomStore, createFirestoreRoomAdapter, normalizeRoomCode, normalizeCollectionName, normalizeDocumentId } = require("./room-store");
 
 const roomCode = "ABCD-EFGH-JKLM";
 function createFakeStore() {
@@ -88,4 +88,39 @@ test("rejects a room transaction when the store has no transaction support", asy
 
 test("rejects a store that cannot perform all required document operations", () => {
   assert.throws(() => createRoomStore({ getRecord() {}, putRecord() {}, deleteRecord() {} }));
+});
+
+
+test("Firestore-shaped room adapter reads and writes only the selected YDB room", async () => {
+  const fake = createFakeStore();
+  const adapter = createFirestoreRoomAdapter(fake, roomCode);
+  await adapter.roomRef.set({ members: ["u1", "u2"] });
+  const room = await adapter.roomRef.get();
+  assert.equal(room.exists, true);
+  assert.deepEqual(room.data().members, ["u1", "u2"]);
+
+  await adapter.roomRef.collection("dailyAnswers").doc("2026-12-06_u1")
+    .set({ uid: "u1", answer: "hello" });
+  const answer = await adapter.roomRef.collection("dailyAnswers").doc("2026-12-06_u1").get();
+  assert.equal(answer.exists, true);
+  assert.equal(answer.data().answer, "hello");
+  await assert.rejects(async () => adapter.db.collection("rooms").doc("BCDE-FGHJ-KMNP"), /scope mismatch/i);
+});
+
+test("Firestore-shaped room adapter supports ordered collection reads and transactions", async () => {
+  const fake = createFakeStore();
+  const adapter = createFirestoreRoomAdapter(fake, roomCode);
+  await adapter.roomRef.collection("activities").doc("a1").set({ createdAt: 1, title: "old" });
+  await adapter.roomRef.collection("activities").doc("a2").set({ createdAt: 2, title: "new" });
+  const snapshot = await adapter.roomRef.collection("activities").orderBy("createdAt", "desc").limit(1).get();
+  assert.equal(snapshot.size, 1);
+  assert.equal(snapshot.docs[0].id, "a2");
+
+  const ref = adapter.roomRef.collection("games").doc("guess");
+  await adapter.db.runTransaction(async tx => {
+    await tx.set(ref, { started: true });
+    const read = await tx.get(ref);
+    assert.equal(read.data().started, true);
+  });
+  assert.equal((await ref.get()).data().started, true);
 });
