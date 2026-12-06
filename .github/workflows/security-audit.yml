@@ -18,6 +18,10 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --ignore-scripts
+      - name: Validate backend runtime and syntax
+        run: |
+          node --check server.js
+          node -e "require('express'); require('cors'); require('firebase-admin'); console.log('BACKEND_MODULES_OK')"
       - name: Run production dependency audit
         run: |
           npm audit --omit=dev --json > audit.json || true
