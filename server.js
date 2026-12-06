@@ -662,7 +662,7 @@ function requireFirebaseReady(res) {
 }
 
 const ROOM_DATA_COLLECTIONS = [
-  "done", "activities", "purchaseOrders", "purchaseAccess", "profiles",
+  "done", "activities", "purchaseOrders", "purchaseAccess", "profiles", "presence", "progress",
   "dailyAnswers", "ideas", "letters", "compliments", "coupleDates",
   "games", "coupleMemories", "answers"
 ];
