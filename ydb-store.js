@@ -246,7 +246,7 @@ async function runTransaction(callback, options = {}) {
         return true;
       },
       async listRecords(collectionPath, limit = 500) {
-        const path = String(collectionPath || "").replace(/^\\/+|\\/+$/g, "");
+  const path = String(collectionPath || "").replace(/^\/+|\/+$/g, "");
         if (!path || path.length > 512) throw Object.assign(new Error("Invalid YDB collection path"), { stage: "validate_collection_path" });
         const safeLimit = Math.max(1, Math.min(1000, Math.trunc(Number(limit) || 500)));
         const sets = await tx`SELECT document_id, payload FROM naedine_records
