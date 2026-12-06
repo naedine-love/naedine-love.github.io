@@ -2493,7 +2493,7 @@ function coupleFormatDateTime(ms){
 function roomApi(path,payload){
   return authP.then(function(){
     if(!firebase||!firebase.auth().currentUser)throw new Error("auth_required");
-    return firebase.auth().currentUser.getIdToken(true);
+    return firebase.auth().currentUser.getIdToken();
   }).then(function(token){
     return fetch(ROOM_API_URL+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload||{})});
   }).then(function(response){return response.json().then(function(data){
