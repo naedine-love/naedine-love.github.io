@@ -291,5 +291,6 @@ jobs:
             fi
             sleep 5
           done
-          echo "YDB connectivity check failed or endpoint returned a non-JSON response."
+          echo "YDB connectivity check failed. Last /health/ydb response:"
+          printf '%s\n' "$RESPONSE"
           exit 1
