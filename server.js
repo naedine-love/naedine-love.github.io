@@ -28,6 +28,11 @@ app.use((req, res, next) => {
 app.use(express.urlencoded({ extended: false, limit: "32kb" }));
 app.use(express.json({ limit: "32kb" }));
 
+// Free subscription-only launch: payment APIs stay disabled unless explicitly enabled later.
+if (process.env.PAYMENTS_ENABLED !== "true") {
+  app.use("/api/purchase", (_req, res) => sendError(res, 410, "payments_disabled", "Покупки временно отключены. Доступ открывается по подписке на Telegram-канал."));
+}
+
 let firebaseReady = false;
 try {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
