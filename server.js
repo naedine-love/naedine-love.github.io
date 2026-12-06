@@ -1483,18 +1483,27 @@ app.post("/api/room/finish", async (req, res) => {
     if (!Number.isInteger(block) || block < 1 || block > 17 || !answers || typeof answers !== "object" || Array.isArray(answers)) {
       return sendError(res, 400, "invalid_finish", "Некорректные данные завершения блока.");
     }
-    const doneRef = ctx.roomRef.collection("done").doc(block + "_" + ctx.user.uid);
-    const existing = await doneRef.get();
-    if (existing.exists) return res.json({ ok: true, alreadyFinished: true });
+    const documentId = block + "_" + ctx.user.uid;
+    const doneRef = ctx.roomRef.collection("done").doc(documentId);
+    const progressRef = ctx.roomRef.collection("progress").doc(documentId);
+    const answersRef = ctx.roomRef.collection("answers").doc(documentId);
     const now = Date.now();
-    await ctx.roomRef.collection("progress").doc(block + "_" + ctx.user.uid).set({
-      uid: ctx.user.uid, block, count: Object.values(answers).filter(v => String(v || "").trim()).length, updated: now
-    }, { merge: true });
-    await ctx.roomRef.collection("answers").doc(block + "_" + ctx.user.uid).set({
-      uid: ctx.user.uid, block, a: answers, ts: now
+    const count = Object.values(answers).filter(v => String(v || "").trim()).length;
+    // Commit the answers, progress and completion marker together. A failed
+    // write must never leave a block marked complete without its answers.
+    const completed = await ctx.db.runTransaction(async tx => {
+      const existing = await tx.get(doneRef);
+      if (existing.exists) return false;
+      await tx.set(progressRef, {
+        uid: ctx.user.uid, block, count, updated: now
+      }, { merge: true });
+      await tx.set(answersRef, {
+        uid: ctx.user.uid, block, a: answers, ts: now
+      });
+      await tx.set(doneRef, { uid: ctx.user.uid, block, name, ts: now });
+      return true;
     });
-    await doneRef.set({ uid: ctx.user.uid, block, name, ts: now });
-    return res.json({ ok: true });
+    return res.json({ ok: true, alreadyFinished: !completed });
   } catch (error) {
     console.error("Room finish failed:", error.message);
     return sendError(res, 503, "room_finish_failed", "Не удалось завершить блок и сохранить ответы.");
