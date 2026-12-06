@@ -115,7 +115,7 @@ async function getMembership(telegramId) {
     telegramId: id, subscribed: data.subscribed === true,
     source: String(data.source || "firebase_fallback"),
     updatedAt: Number(data.updatedAt || Date.now())
-  });
+  }).catch(error => console.error("Telegram membership fallback mirror failed:", error.message));
   return data.subscribed === true;
 }
 /* Authenticated membership mirror from the Render Telegram bridge. */
