@@ -909,7 +909,7 @@ app.post("/api/purchase/checkout", async (req, res) => {
         isTest, createdAt: now, updatedAt: now, lifetime: true,
         sharedWithRoom: true, futureUpdatesIncluded: true
       };
-      tx.set(orderRef, order);
+      await tx.set(orderRef, order);
       tx.create(invoiceRef, {
         invoiceId, orderId, roomCode: ctx.roomCode, productId: product.productId,
         block: product.block, amount: product.amount, currency: "RUB",
@@ -988,9 +988,9 @@ app.post("/api/purchase/robokassa/result", async (req, res) => {
       });
       if (order.productId === "bundle") next.mainBundleActive = true;
       if (order.productId === "distance") next.distanceBundleActive = true;
-      tx.set(roomRef.collection("purchaseAccess").doc("current"), next, { merge: true });
-      tx.update(orderRef, { status: "paid", provider: "robokassa", paidAt: Date.now(), updatedAt: Date.now() });
-      tx.update(invoiceRef, { status: "paid", paidAt: Date.now(), updatedAt: Date.now() });
+      await tx.set(roomRef.collection("purchaseAccess").doc("current"), next, { merge: true });
+      await tx.update(orderRef, { status: "paid", provider: "robokassa", paidAt: Date.now(), updatedAt: Date.now() });
+      await tx.update(invoiceRef, { status: "paid", paidAt: Date.now(), updatedAt: Date.now() });
     });
     return reply(200, "OK" + invoiceId);
   } catch (error) {
@@ -1433,7 +1433,7 @@ app.post("/api/couple/game/truth/complete", async (req, res) => {
       const history = Array.isArray(current.history) ? current.history.slice(-49) : [];
       history.push(Object.assign({}, current.pending, { completedAt: Date.now() }));
       state = Object.assign({}, current, { history, pending: null, currentTurnUid: ctx.partnerUid || ctx.user.uid, updatedAt: Date.now() });
-      tx.set(ref, state, { merge: true });
+      await tx.set(ref, state, { merge: true });
     });
     return res.json({ ok: true, state });
   } catch (error) {
