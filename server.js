@@ -746,10 +746,8 @@ app.post("/api/telegram/access", async (req, res) => {
     }
 
     const checks=await Promise.all(members.map(uid=>checkCurrentSubscription(uid)));
-    const byUid=new Map(members.map((uid,index)=>[uid,checks[index]]));
-    const own=byUid.get(user.uid)||{subscribed:false,telegramId:""};
-    const subscriberUid=members.find(uid=>(byUid.get(uid)||{}).subscribed===true)||"";
-    const hasRoomAccess=!!subscriberUid;
+    const { byUid, own, subscriberUid, hasRoomAccess } = require("./telegram-entitlement")
+      .resolveRoomSubscription(members, checks, user.uid);
 
     // Keep a direct grant only for a member whose own Telegram account is
     // currently subscribed. The other room member receives a room-scoped grant.
