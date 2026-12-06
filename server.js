@@ -108,32 +108,46 @@ async function getMembership(telegramId) {
   }
   return snap.data().subscribed === true;
 }
-function privateTelegramRef(uid) {
-  return admin.firestore().doc("users/" + uid + "/private/telegram");
+async function getPrivateTelegram(uid) {
+  const path = "users/" + String(uid) + "/private";
+  const current = await ydbStore.getRecord(path, "telegram");
+  if (current) return current;
+  // One-time lazy backfill for existing users; keep the Firebase source intact.
+  const legacy = await admin.firestore().doc(path + "/telegram").get();
+  if (!legacy.exists) return null;
+  const data = legacy.data() || {};
+  await ydbStore.putRecord(path, "telegram", data);
+  return data;
 }
-function entitlementRef(uid) {
-  return admin.firestore().doc("users/" + uid + "/entitlements/telegram");
+async function putTelegramEntitlement(uid, value) {
+  return ydbStore.putRecord("users/" + String(uid) + "/entitlements", "telegram", value);
+}
+async function getTelegramEntitlement(uid) {
+  return ydbStore.getRecord("users/" + String(uid) + "/entitlements", "telegram");
+}
+async function deleteTelegramEntitlement(uid) {
+  return ydbStore.deleteRecord("users/" + String(uid) + "/entitlements", "telegram");
 }
 async function grantAccess(uid, telegramUser) {
-  const now = admin.firestore.FieldValue.serverTimestamp();
-  await privateTelegramRef(uid).set({
+  const now = Date.now();
+  await ydbStore.putRecord("users/" + String(uid) + "/private", "telegram", {
     telegramId: String(telegramUser.id),
     username: String(telegramUser.username || ""),
     linkedAt: now
-  }, { merge: true });
-  await entitlementRef(uid).set({
+  });
+  await putTelegramEntitlement(uid, {
     active: true, channel: CHANNEL_ID, checkedAt: now
-  }, { merge: true });
+  });
 }
 async function grantDeviceAccess(deviceKeyHash, telegramUser, uid) {
   if (!deviceKeyHash) return;
-  await admin.firestore().collection("deviceEntitlements").doc(deviceKeyHash).set({
+  await ydbStore.putRecord("deviceEntitlements", deviceKeyHash, {
     telegramId: String(telegramUser.id),
     uid: String(uid),
     active: true,
     channel: CHANNEL_ID,
-    checkedAt: admin.firestore.FieldValue.serverTimestamp()
-  }, { merge: true });
+    checkedAt: Date.now()
+  });
 }
 async function sendBotMessage(chatId, text, replyMarkup) {
   const payload = { chat_id: chatId, text };
@@ -440,9 +454,8 @@ app.post("/api/telegram/start", async (req, res) => {
   const deviceKey = String(req.body && req.body.deviceKey || "");
   const deviceKeyHash = /^[a-f0-9]{64}$/i.test(deviceKey) ? sha256(deviceKey) : null;
   const expiresAt = Date.now() + SESSION_TTL_MS;
-  await admin.firestore().collection("telegramLoginSessions").doc(nonce).set({
-    uid: user.uid, deviceKeyHash, status: "pending", createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    expiresAt
+  await ydbStore.putRecord("telegramLoginSessions", nonce, {
+    uid: user.uid, deviceKeyHash, status: "pending", createdAt: Date.now(), expiresAt
   });
   return res.json({ ok: true, sessionId: nonce, botUrl: "https://t.me/NaedineAccessBot?start=" + nonce });
 });
@@ -454,9 +467,7 @@ app.post("/api/telegram/status", async (req, res) => {
   if (!user) return;
   const sessionId = String(req.body && req.body.sessionId || "");
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(sessionId)) return sendError(res, 400, "invalid_session", "Ссылка проверки недействительна.");
-  const ref = admin.firestore().collection("telegramLoginSessions").doc(sessionId);
-  const snap = await ref.get();
-  const data = snap.exists ? snap.data() : null;
+  const data = await ydbStore.getRecord("telegramLoginSessions", sessionId);
   const deviceKey = String(req.body && req.body.deviceKey || "");
   const deviceKeyHash = /^[a-f0-9]{64}$/i.test(deviceKey) ? sha256(deviceKey) : null;
   const sessionMatches = data && (data.deviceKeyHash
@@ -464,20 +475,20 @@ app.post("/api/telegram/status", async (req, res) => {
     : data.uid === user.uid);
   if (!sessionMatches) return sendError(res, 404, "session_not_found", "Сессия проверки не найдена. Нажмите кнопку ещё раз.");
   if (Number(data.expiresAt) < Date.now()) {
-    await ref.delete().catch(() => {});
+    await ydbStore.deleteRecord("telegramLoginSessions", sessionId).catch(() => {});
     return sendError(res, 410, "session_expired", "Время проверки истекло. Попробуйте ещё раз.");
   }
   if (data.status !== "verified") return res.json({ ok: true, status: "pending" });
-  const linked = await privateTelegramRef(user.uid).get();
-  if (!linked.exists || !linked.data().telegramId) return sendError(res, 403, "telegram_not_linked", "Не удалось связать Telegram с игрой.");
-  const subscribed = await getMembership(linked.data().telegramId);
+  const linked = await getPrivateTelegram(user.uid);
+  if (!linked || !linked.telegramId) return sendError(res, 403, "telegram_not_linked", "Не удалось связать Telegram с игрой.");
+  const subscribed = await getMembership(linked.telegramId);
   if (!subscribed) {
-    await entitlementRef(user.uid).delete().catch(() => {});
-    await ref.delete().catch(() => {});
+    await deleteTelegramEntitlement(user.uid).catch(() => {});
+    await ydbStore.deleteRecord("telegramLoginSessions", sessionId).catch(() => {});
     return sendError(res, 403, "not_subscribed", "Подписка на канал «Наедине» не найдена.");
   }
-  await entitlementRef(user.uid).set({ active: true, channel: CHANNEL_ID, checkedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
-  await ref.delete().catch(() => {});
+  await putTelegramEntitlement(user.uid, { active: true, channel: CHANNEL_ID, checkedAt: Date.now() });
+  await ydbStore.deleteRecord("telegramLoginSessions", sessionId).catch(() => {});
   return res.json({ ok: true, status: "verified", blocks: questions });
 });
 
@@ -501,9 +512,8 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
         body: JSON.stringify({ callback_query_id: query.id, text: "Проверяю подписку…" })
       });
       if (!match || !chatId || !telegramUser) return;      const nonce = match[1];
-      const ref = admin.firestore().collection("telegramLoginSessions").doc(nonce);
-      const snap = await ref.get();
-      if (!snap.exists || snap.data().status !== "pending" || Number(snap.data().expiresAt) < Date.now()) {
+      const session = await ydbStore.getRecord("telegramLoginSessions", nonce);
+      if (!session || session.status !== "pending" || Number(session.expiresAt) < Date.now()) {
         await sendBotMessage(chatId, "Ссылка проверки устарела. Вернитесь на сайт и нажмите «Подписаться на Telegram» ещё раз.");
         return;
       }
@@ -512,9 +522,11 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
         await sendBotMessage(chatId, "Пока не вижу вашу подписку на канал «Наедине» 💚 Подпишитесь на канал, а затем нажмите «Я подписался».", subscriptionKeyboard(nonce));
         return;
       }
-      await grantAccess(snap.data().uid, telegramUser);
-      await grantDeviceAccess(snap.data().deviceKeyHash, telegramUser, snap.data().uid);
-      await ref.set({ status: "verified", telegramId: String(telegramUser.id), verifiedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      await grantAccess(session.uid, telegramUser);
+      await grantDeviceAccess(session.deviceKeyHash, telegramUser, session.uid);
+      await ydbStore.putRecord("telegramLoginSessions", nonce, {
+        ...session, status: "verified", telegramId: String(telegramUser.id), verifiedAt: Date.now()
+      });
       await sendBotPhoto(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
       return;
     }
@@ -554,9 +566,8 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       await sendBotMessage(chatId, "Привет! ❤️ Чтобы открыть все оставшиеся темы, вернитесь на сайт «Наедине» и нажмите «Подписаться на Telegram».");
       return;
     }
-    const ref = admin.firestore().collection("telegramLoginSessions").doc(nonce);
-    const snap = await ref.get();
-    if (!snap.exists || snap.data().status !== "pending" || Number(snap.data().expiresAt) < Date.now()) {
+    const session = await ydbStore.getRecord("telegramLoginSessions", nonce);
+    if (!session || session.status !== "pending" || Number(session.expiresAt) < Date.now()) {
       await sendBotMessage(chatId, "Ссылка проверки устарела. Вернитесь на сайт и нажмите «Подписаться на Telegram» ещё раз.");
       return;
     }
@@ -565,8 +576,10 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       await sendBotMessage(chatId, "Привет! ❤️ Чтобы открыть оставшиеся 5 тем, подпишитесь на наш Telegram-канал, а затем нажмите «Я подписался».", subscriptionKeyboard(nonce));
       return;
     }
-    await grantAccess(snap.data().uid, from);
-    await ref.set({ status: "verified", telegramId: String(from.id), verifiedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    await grantAccess(session.uid, from);
+    await ydbStore.putRecord("telegramLoginSessions", nonce, {
+      ...session, status: "verified", telegramId: String(from.id), verifiedAt: Date.now()
+    });
     await sendBotPhoto(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
   } catch (error) {
     console.error("Telegram webhook error:", error.message);
@@ -580,24 +593,22 @@ app.post("/api/telegram/access", async (req, res) => {
   const deviceKey=String(req.body&&req.body.deviceKey||""),deviceKeyHash=/^[a-f0-9]{64}$/i.test(deviceKey)?sha256(deviceKey):null;
   const roomCode=String(req.body&&req.body.roomCode||"").trim().toUpperCase();
   try {
-    const db=admin.firestore();
-    let members=[user.uid], roomRef=null;
+    let members=[user.uid];
     if(roomCode){
       if(!/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(roomCode))
         return sendError(res,400,"invalid_room","Проверьте код комнаты.");
-      roomRef=db.collection("rooms").doc(roomCode);
-      const roomSnap=await roomRef.get();
-      if(!roomSnap.exists) return sendError(res,404,"room_not_found","Комната не найдена.");
-      members=Array.isArray(roomSnap.data().members)?roomSnap.data().members.map(String):[];
+      const roomData=await ydbStore.getRecord("rooms",roomCode);
+      if(!roomData) return sendError(res,404,"room_not_found","Комната не найдена.");
+      members=Array.isArray(roomData.members)?roomData.members.map(String):[];
       if(!members.includes(user.uid)) return sendError(res,403,"not_room_member","У вас нет доступа к этой комнате.");
       if(members.length<1||members.length>2) return sendError(res,409,"invalid_room_members","Состав комнаты некорректен.");
     }
 
-    // Always verify current Telegram membership. Old Firestore/device grants
-    // are not proof of a current subscription and must not keep locks open.
+    // The subscription status is still sourced from the Render-maintained
+    // Firestore membership cache; account links and room grants are in YDB.
     async function checkCurrentSubscription(uid) {
-      const linked=await privateTelegramRef(uid).get();
-      const telegramId=String(linked.exists&&linked.data().telegramId||"");
+      const linked=await getPrivateTelegram(uid);
+      const telegramId=String(linked&&linked.telegramId||"");
       if(!telegramId) return {subscribed:false,telegramId:""};
       return {subscribed:await getMembership(telegramId),telegramId};
     }
@@ -611,36 +622,33 @@ app.post("/api/telegram/access", async (req, res) => {
     // Keep a direct grant only for a member whose own Telegram account is
     // currently subscribed. The other room member receives a room-scoped grant.
     for(const uid of members){
-      const ref=entitlementRef(uid);
       const check=byUid.get(uid)||{subscribed:false};
       if(check.subscribed){
-        await ref.set({
-          active:true,channel:CHANNEL_ID,checkedAt:admin.firestore.FieldValue.serverTimestamp(),
-          sharedFromRoom:admin.firestore.FieldValue.delete(),
-          sharedFromUid:admin.firestore.FieldValue.delete()
-        },{merge:true});
+        await putTelegramEntitlement(uid, {
+          active:true,channel:CHANNEL_ID,checkedAt:Date.now()
+        });
       }else if(hasRoomAccess&&uid!==subscriberUid){
-        await ref.set({
+        await putTelegramEntitlement(uid, {
           active:true,channel:CHANNEL_ID,sharedFromRoom:roomCode,
-          sharedFromUid:subscriberUid,checkedAt:admin.firestore.FieldValue.serverTimestamp()
-        },{merge:true});
+          sharedFromUid:subscriberUid,checkedAt:Date.now()
+        });
       }else{
-        const previous=await ref.get();
-        if(previous.exists&&(!previous.data().sharedFromRoom||previous.data().sharedFromRoom===roomCode||uid===user.uid))
-          await ref.delete();
+        const previous=await getTelegramEntitlement(uid);
+        if(previous&&(!previous.sharedFromRoom||previous.sharedFromRoom===roomCode||uid===user.uid))
+          await deleteTelegramEntitlement(uid);
       }
     }
 
     if(!hasRoomAccess){
-      if(deviceKeyHash) await db.collection("deviceEntitlements").doc(deviceKeyHash).delete().catch(()=>{});
+      if(deviceKeyHash) await ydbStore.deleteRecord("deviceEntitlements",deviceKeyHash).catch(()=>{});
       return sendError(res,403,own.telegramId?"not_subscribed":"telegram_not_linked",
         own.telegramId?"Подписка на канал «Наедине» не найдена.":"Сначала подтвердите подписку через бота.");
     }
     if(deviceKeyHash){
-      await db.collection("deviceEntitlements").doc(deviceKeyHash).set({
+      await ydbStore.putRecord("deviceEntitlements",deviceKeyHash,{
         uid:user.uid,active:true,channel:CHANNEL_ID,roomCode:roomCode||"",
-        checkedAt:admin.firestore.FieldValue.serverTimestamp()
-      },{merge:true});
+        checkedAt:Date.now()
+      });
     }
     return res.json({ok:true,access:own.subscribed?"subscriber":"couple",blocks:questions});
   } catch(error) {
