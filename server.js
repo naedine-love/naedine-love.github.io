@@ -705,6 +705,71 @@ async function ensureRoomDataInYdb(roomCode) {
   finally { roomMigrationInFlight.delete(roomCode); }
 }
 
+const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+function generateRoomCode() {
+  const bytes = crypto.randomBytes(12);
+  let value = "";
+  for (let i = 0; i < bytes.length; i += 1) {
+    value += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length];
+    if (i === 3 || i === 7) value += "-";
+  }
+  return value;
+}
+app.post("/api/room/create", async (req, res) => {
+  const user = await firebaseUser(req, res);
+  if (!user) return;
+  if (!ydbStore.isConfigured()) return sendError(res, 503, "ydb_not_configured", "Хранилище комнаты временно недоступно.");
+  try {
+    let roomCode = "";
+    let created = false;
+    for (let attempt = 0; attempt < 8 && !created; attempt += 1) {
+      roomCode = generateRoomCode();
+      await ydbStore.runTransaction(async tx => {
+        const existing = await tx.getRecord("rooms", roomCode);
+        if (existing) return;
+        await tx.putRecord("rooms", roomCode, { members: [user.uid], created: Date.now() });
+        created = true;
+      });
+    }
+    if (!created) return sendError(res, 503, "room_code_unavailable", "Не удалось создать код комнаты. Попробуйте ещё раз.");
+    return res.json({ ok: true, roomCode, members: [user.uid] });
+  } catch (error) {
+    console.error("YDB room creation failed:", error.message);
+    return sendError(res, 503, "room_create_failed", "Не удалось создать комнату. Попробуйте ещё раз.");
+  }
+});
+app.post("/api/room/join", async (req, res) => {
+  const user = await firebaseUser(req, res);
+  if (!user) return;
+  const roomCode = String(req.body && req.body.roomCode || "").trim().toUpperCase().replace(/\\s+/g, "");
+  if (!/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(roomCode)) {
+    return sendError(res, 400, "invalid_room", "Проверьте код комнаты.");
+  }
+  if (!ydbStore.isConfigured()) return sendError(res, 503, "ydb_not_configured", "Хранилище комнаты временно недоступно.");
+  try {
+    let result = "not_found";
+    let members = [];
+    await ydbStore.runTransaction(async tx => {
+      const room = await tx.getRecord("rooms", roomCode);
+      if (!room) return;
+      members = Array.isArray(room.members) ? room.members.map(String) : [];
+      if (members.includes(user.uid)) { result = "joined"; return; }
+      if (members.length >= 2) { result = "full"; return; }
+      if (members.length !== 1 || !members[0]) { result = "invalid"; return; }
+      members = [...members, user.uid];
+      await tx.putRecord("rooms", roomCode, { ...room, members });
+      result = "joined";
+    });
+    if (result === "not_found") return sendError(res, 404, "room_not_found", "Комната не найдена. Проверьте код приглашения.");
+    if (result === "full") return sendError(res, 409, "room_full", "В этой комнате уже двое.");
+    if (result === "invalid") return sendError(res, 409, "invalid_room_members", "Состав комнаты некорректен. Попросите создать новое приглашение.");
+    return res.json({ ok: true, roomCode, members });
+  } catch (error) {
+    console.error("YDB room join failed:", error.message);
+    return sendError(res, 503, "room_join_failed", "Не удалось подключиться к комнате. Попробуйте ещё раз.");
+  }
+});
+
 async function coupleContext(req, res) {
   const user = await firebaseUser(req, res);
   if (!user) return null;
