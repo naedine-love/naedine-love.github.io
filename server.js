@@ -1350,11 +1350,11 @@ app.post("/api/couple/sync", async (req, res) => {
     ]);
     const profiles = {};
     profileSnaps.forEach((snap, i) => { profiles[ctx.members[i]] = snap.exists ? (snap.data().name || "") : ""; });
-    const entitlementSnaps = ctx.members.length === 2
-      ? await Promise.all(ctx.members.map(uid => entitlementRef(uid).get()))
+    const entitlementRecords = ctx.members.length === 2
+      ? await Promise.all(ctx.members.map(uid => getTelegramEntitlement(uid)))
       : [];
     const canReadProtectedHistory = ctx.members.length === 2 &&
-      entitlementSnaps.every(snap => snap.exists && snap.data().active === true);
+      entitlementRecords.every(record => record && record.active === true);
     const mineDaily = mineDailySnap.exists ? mineDailySnap.data() : null;
     const partnerDaily = partnerDailySnap && partnerDailySnap.exists ? partnerDailySnap.data() : null;
     const bothDaily = !!(mineDaily && partnerDaily);
