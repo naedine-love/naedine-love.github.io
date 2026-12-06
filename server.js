@@ -264,6 +264,34 @@ app.get("/api/admin/login/status", async (req, res) => {
   }
 });
 
+/* Secure approval relay from the Render Telegram webhook into YDB. */
+app.post("/internal/telegram/admin-login-approve", async (req, res) => {
+  const supplied = Buffer.from(String(req.get("x-naedine-bridge-secret") || ""));
+  const expected = Buffer.from(String(process.env.TELEGRAM_BRIDGE_SECRET || ""));
+  if (!expected.length || supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    return res.sendStatus(401);
+  }
+  const challengeId = String(req.body && req.body.challengeId || "");
+  const telegramId = String(req.body && req.body.telegramId || "");
+  if (!/^[A-Za-z0-9_-]{24,40}$/.test(challengeId) || !/^\\d{1,20}$/.test(telegramId)) {
+    return sendError(res, 400, "invalid_admin_login_approval", "Некорректный запрос подтверждения.");
+  }
+  if (!ADMIN_IDS.has(telegramId)) return sendError(res, 403, "admin_not_allowed", "Нет доступа администратора.");
+  try {
+    const challenge = await ydbStore.getRecord("adminLoginChallenges", challengeId);
+    if (!challenge || challenge.status !== "pending" || Number(challenge.expiresAt) < Date.now()) {
+      return sendError(res, 410, "challenge_expired", "Запрос входа устарел. Начните вход заново.");
+    }
+    await ydbStore.putRecord("adminLoginChallenges", challengeId, {
+      ...challenge, status: "approved", telegramId, approvedAt: Date.now()
+    });
+    return res.json({ ok: true, approved: true });
+  } catch (error) {
+    console.error("Admin login approval relay failed:", error.message);
+    return sendError(res, 503, "admin_login_approval_failed", "Не удалось подтвердить вход.");
+  }
+});
+
 app.get("/api/admin/stats", adminAuthorized, async (req, res) => {
   const windowKey = ["today", "7d", "all"].includes(String(req.query.window || "7d")) ? String(req.query.window || "7d") : "7d";
   const now = Date.now();
