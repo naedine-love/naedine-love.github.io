@@ -2239,9 +2239,10 @@ async function runFirestoreYdbCompareBatch(maxDocuments = 25) {
       if (!current || typeof current.path !== "string" || !current.path || current.path.length > 512) {
         throw new Error("Invalid compare cursor");
       }
+      const pageLimit = Math.min(25, maxDocuments - processedThisBatch);
       let query = db.collection(current.path)
         .orderBy(admin.firestore.FieldPath.documentId())
-        .limit(Math.min(25, maxDocuments - processedThisBatch));
+        .limit(pageLimit);
       if (current.after) query = query.startAfter(String(current.after));
       const snapshot = await query.get();
       if (!snapshot.docs.length) continue;
@@ -2276,7 +2277,7 @@ async function runFirestoreYdbCompareBatch(maxDocuments = 25) {
         const children = await document.ref.listCollections();
         for (const child of children) progress.queue.push({ path: child.path, after: null });
       }
-      if (snapshot.docs.length === Math.min(25, maxDocuments - processedThisBatch + snapshot.docs.length)) {
+      if (snapshot.docs.length === pageLimit) {
         progress.queue.unshift({
           path: current.path,
           after: snapshot.docs[snapshot.docs.length - 1].id
