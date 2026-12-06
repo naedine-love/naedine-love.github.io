@@ -1198,6 +1198,122 @@ app.post("/api/purchase/access", async (req, res) => {
   }
 });
 
+/* Основные операции комнаты: состояние, присутствие, прогресс и ответы — через YDB. */
+app.post("/api/room/state", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+  try {
+    const [presence, progress, done] = await Promise.all([
+      ctx.roomRef.collection("presence").get(),
+      ctx.roomRef.collection("progress").get(),
+      ctx.roomRef.collection("done").get()
+    ]);
+    return res.json({
+      ok: true, roomCode: ctx.roomCode, members: ctx.members,
+      presence: presence.docs.map(d => ({ id: d.id, ...(d.data() || {}) })),
+      progress: progress.docs.map(d => ({ id: d.id, ...(d.data() || {}) })),
+      done: done.docs.map(d => ({ id: d.id, ...(d.data() || {}) }))
+    });
+  } catch (error) {
+    console.error("Room state failed:", error.message);
+    return sendError(res, 503, "room_state_failed", "Не удалось обновить состояние комнаты.");
+  }
+});
+
+app.post("/api/room/presence", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+  try {
+    const now = Date.now();
+    const block = Math.min(15, Math.max(1, Number(req.body && req.body.block) || 1));
+    await ctx.roomRef.collection("presence").doc(ctx.user.uid).set({
+      uid: ctx.user.uid, active: req.body && req.body.active === true,
+      lastSeen: now, typing: req.body && req.body.active === true && req.body.typing === true,
+      typingBlock: block, typingAt: now
+    }, { merge: true });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Room presence write failed:", error.message);
+    return sendError(res, 503, "room_presence_failed", "Не удалось обновить присутствие.");
+  }
+});
+
+app.post("/api/room/progress", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+  try {
+    const block = Number(req.body && req.body.block);
+    const count = Number(req.body && req.body.count);
+    if (!Number.isInteger(block) || block < 1 || block > 17 || !Number.isInteger(count) || count < 0 || count > 200) {
+      return sendError(res, 400, "invalid_progress", "Некорректный прогресс блока.");
+    }
+    const done = await ctx.roomRef.collection("done").doc(block + "_" + ctx.user.uid).get();
+    if (done.exists) return res.json({ ok: true, unchanged: true });
+    await ctx.roomRef.collection("progress").doc(block + "_" + ctx.user.uid).set({
+      uid: ctx.user.uid, block, count, updated: Date.now()
+    }, { merge: true });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Room progress write failed:", error.message);
+    return sendError(res, 503, "room_progress_failed", "Не удалось сохранить прогресс.");
+  }
+});
+
+app.post("/api/room/finish", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+  try {
+    const block = Number(req.body && req.body.block);
+    const answers = req.body && req.body.answers;
+    const name = String(req.body && req.body.name || "").trim().slice(0, 40);
+    if (!Number.isInteger(block) || block < 1 || block > 17 || !answers || typeof answers !== "object" || Array.isArray(answers)) {
+      return sendError(res, 400, "invalid_finish", "Некорректные данные завершения блока.");
+    }
+    const doneRef = ctx.roomRef.collection("done").doc(block + "_" + ctx.user.uid);
+    const existing = await doneRef.get();
+    if (existing.exists) return res.json({ ok: true, alreadyFinished: true });
+    const now = Date.now();
+    await ctx.roomRef.collection("progress").doc(block + "_" + ctx.user.uid).set({
+      uid: ctx.user.uid, block, count: Object.values(answers).filter(v => String(v || "").trim()).length, updated: now
+    }, { merge: true });
+    await ctx.roomRef.collection("answers").doc(block + "_" + ctx.user.uid).set({
+      uid: ctx.user.uid, block, a: answers, ts: now
+    });
+    await doneRef.set({ uid: ctx.user.uid, block, name, ts: now });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Room finish failed:", error.message);
+    return sendError(res, 503, "room_finish_failed", "Не удалось завершить блок и сохранить ответы.");
+  }
+});
+
+app.post("/api/room/answers", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+  try {
+    const block = Number(req.body && req.body.block);
+    if (!Number.isInteger(block) || block < 1 || block > 17 || !ctx.partnerUid) {
+      return sendError(res, 400, "invalid_answer_request", "Некорректный запрос ответов.");
+    }
+    const [mineDone, partnerDone] = await Promise.all([
+      ctx.roomRef.collection("done").doc(block + "_" + ctx.user.uid).get(),
+      ctx.roomRef.collection("done").doc(block + "_" + ctx.partnerUid).get()
+    ]);
+    if (!mineDone.exists || !partnerDone.exists) return sendError(res, 403, "answers_locked", "Ответы откроются, когда оба участника завершат блок.");
+    const answer = await ctx.roomRef.collection("answers").doc(block + "_" + ctx.partnerUid).get();
+    if (!answer.exists) return sendError(res, 404, "answers_not_found", "Ответы партнёра пока не найдены.");
+    return res.json({ ok: true, answers: (answer.data() || {}).a || {}, name: (mineDone.data() || {}).name || "" });
+  } catch (error) {
+    console.error("Room answers read failed:", error.message);
+    return sendError(res, 503, "room_answers_failed", "Не удалось получить ответы партнёра.");
+  }
+});
+
 app.post("/api/couple/sync", async (req, res) => {
   if (!requireFirebaseReady(res)) return;
   const ctx = await coupleContext(req, res);
