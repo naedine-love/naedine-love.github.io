@@ -1227,7 +1227,7 @@ app.post("/api/room/presence", async (req, res) => {
   if (!ctx) return;
   try {
     const now = Date.now();
-    const block = Math.min(15, Math.max(1, Number(req.body && req.body.block) || 1));
+    const block = Math.min(17, Math.max(1, Number(req.body && req.body.block) || 1));
     await ctx.roomRef.collection("presence").doc(ctx.user.uid).set({
       uid: ctx.user.uid, active: req.body && req.body.active === true,
       lastSeen: now, typing: req.body && req.body.active === true && req.body.typing === true,
