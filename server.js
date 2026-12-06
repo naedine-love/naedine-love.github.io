@@ -2164,6 +2164,23 @@ app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) 
     const db = admin.firestore();
     const firestoreKeys = new Set();
     const collectionCounts = {};
+    const contentMismatches = [];
+    const volatileCollections = new Set(["adminLoginChallenges", "adminSessions", "telegramLoginSessions", "roomTransfers"]);
+    let contentCompared = 0;
+    let volatileSkipped = 0;
+    const stableJson = value => {
+      const normalized = JSON.parse(JSON.stringify(value == null ? null : value));
+      const sort = item => {
+        if (Array.isArray(item)) return item.map(sort);
+        if (item && typeof item === "object") {
+          const result = {};
+          for (const key of Object.keys(item).sort()) result[key] = sort(item[key]);
+          return result;
+        }
+        return item;
+      };
+      return JSON.stringify(sort(normalized));
+    };
     const queue = (await db.listCollections()).map(collection => ({ path: collection.path, after: null }));
     const deadline = Date.now() + 3 * 60 * 1000;
     let scanned = 0;
@@ -2183,6 +2200,24 @@ app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) 
         firestoreKeys.add(key);
         collectionCounts[current.path] = (collectionCounts[current.path] || 0) + 1;
         scanned++;
+        if (volatileCollections.has(current.path) || current.path.endsWith("/migrationMeta")) {
+          volatileSkipped++;
+        } else {
+          const ydbDocument = await ydbStore.getRecord(current.path, document.id);
+          if (ydbDocument !== null) {
+            const firestoreJson = stableJson(document.data() || {});
+            const ydbJson = stableJson(ydbDocument);
+            contentCompared++;
+            if (firestoreJson !== ydbJson && contentMismatches.length < 100) {
+              contentMismatches.push({
+                collectionPath: current.path,
+                documentId: document.id,
+                firestoreHash: sha256(firestoreJson).slice(0, 16),
+                ydbHash: sha256(ydbJson).slice(0, 16)
+              });
+            }
+          }
+        }
         const children = await document.ref.listCollections();
         for (const child of children) queue.push({ path: child.path, after: null });
       }
@@ -2207,6 +2242,10 @@ app.post("/api/admin/ydb-migration/compare", adminAuthorized, async (_req, res) 
         firestoreCount: firestoreKeys.size,
         ydbCount: ydbKeys.length,
         matchingCount: firestoreKeys.size - missingInYdb.length,
+        contentCompared,
+        contentMismatchCount: contentMismatches.length,
+        contentMismatches,
+        volatileSkipped,
         extraInYdb,
         missingInYdb,
         firestoreByCollection: collectionCounts,
