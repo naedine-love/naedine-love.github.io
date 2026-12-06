@@ -1149,14 +1149,16 @@ app.get("/api/purchase/orders", async (req, res) => {
     return sendError(res, 400, "invalid_room", "Проверьте код комнаты.");
   }
   try {
-    const roomRef = admin.firestore().collection("rooms").doc(roomCode);
-    const roomSnap = await roomRef.get();
-    if (!roomSnap.exists || !Array.isArray(roomSnap.data().members) || !roomSnap.data().members.map(String).includes(user.uid)) {
+    const room = await ydbStore.getRecord("rooms", roomCode);
+    if (!room || !Array.isArray(room.members) || !room.members.map(String).includes(user.uid)) {
       return sendError(res, 403, "not_room_member", "У вас нет доступа к этой комнате.");
     }
-    const snap = await roomRef.collection("purchaseOrders").orderBy("createdAt", "desc").limit(20).get();
-    const orders = snap.docs.map(doc => {
-      const d = doc.data() || {};
+    const orderRecords = await ydbStore.listRecords("rooms/" + roomCode + "/purchaseOrders", 1000);
+    const orders = orderRecords
+      .sort((a, b) => Number((b.data || {}).createdAt || 0) - Number((a.data || {}).createdAt || 0))
+      .slice(0, 20)
+      .map(doc => {
+      const d = doc.data || {};
       return {
         id: doc.id,
         productId: String(d.productId || ""),
