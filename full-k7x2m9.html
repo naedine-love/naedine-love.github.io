@@ -1429,8 +1429,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
     <p><a href="mailto:gelya.gordeeva.01@list.ru">gelya.gordeeva.01@list.ru</a> · +7 906 752-45-12</p>
     <nav aria-label="Юридическая информация">
       <a href="/oferta.html">Публичная оферта</a>
-      <a href="/payment.html">Оплата и возвраты</a>
-      <a href="/privacy.html">Персональные данные</a>
+            <a href="/privacy.html">Персональные данные</a>
     </nav>
   </div>
 </footer>
@@ -1442,7 +1441,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
   <section id="blockRoom" class="block-room">
     <p id="roomAccessStatus" class="room-access-status" role="status" aria-live="polite" hidden></p>
     <div class="couple-overview" id="coupleOverview" aria-live="polite"><div class="overview-top"><span>♡ Ваш общий путь</span><strong id="overallCount">0 из 15 блоков</strong></div><div class="overview-track"><i id="overallFill"></i></div><p id="overviewNote">Каждый разговор — ещё один шаг навстречу.</p></div>
-    <div class="block-heading"><strong>Все темы</strong><span>15 разделов · ваш общий путь</span></div>
+    <div class="block-heading"><strong>Все темы</strong><span>7 разделов · ваш общий путь</span></div>
     <div class="chips" id="chips" role="group" aria-label="Блоки"></div>
     <p class="block-room-foot">Не обязательно проходить всё сразу. Возвращайтесь к любому блоку, когда захотите ♡</p>
     <section class="couple-tools" id="coupleTools" style="display:none">
@@ -1585,7 +1584,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
     <p class="paywall-note" id="paywallNote">Откроется наш бот: подпишитесь на канал, нажмите «Я подписался» — и мы автоматически откроем оставшиеся блоки. ❤️</p>
   </div>
 </div>
-<div class="paywall-modal" id="purchaseModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="purchaseTitle">
+<div hidden class="paywall-modal" id="purchaseModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="purchaseTitle">
   <div class="paywall-card">
     <div class="paywall-heart">♡</div>
     <p class="eyebrow" id="purchaseEyebrow">ПРОДОЛЖЕНИЕ «НАЕДИНЕ»</p>
@@ -1623,7 +1622,7 @@ var FULL=false;
 var PAID_BLOCKS=[];
 var PAID_BUNDLE=false;
 var PAID_DISTANCE=false;
-var BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17], CHANNEL_URL="https://t.me/zhenazekaa";
+var BLOCKS=[1,2,3,4,5,6,7], CHANNEL_URL="https://t.me/zhenazekaa";
 var ACCESS_API_URL="https://naedine-telegram-access.onrender.com";
 var pendingProtectedBlock=3;
 var TITLES={"1":"1. Узнаём друг друга ближе","2":"2. Вкусы и любимое","3":"3. Наш общий быт","4":"4. Впечатления и планы","5":"5. Учимся понимать друг друга","6":"6. Нежность и близость","7":"7. Интимная жизнь (18+)","8":"8. Ожидания от отношений","9":"9. Границы и личное пространство","10":"10. Семья, друзья и окружение","11":"11. Деньги и будущее","12":"12. Поддержка и кризисы","13":"13. Доверие и безопасность","14":"14. Благодарность и традиции","15":"15. За закрытой дверью (18+)","16":"16. На расстоянии","17":"17. Сквозь стены","18":"Наши договорённости","19":"Все ответы"};
@@ -1691,7 +1690,7 @@ function sset(k,v){var key=storageKey(k);MEM[key]=v;try{localStorage.setItem(key
 function K(b,id,p){return (MODE==="room"?"R":"a")+b+"_"+id+"_"+p}
 function nmv(p){return sget(p===2?(MODE==="room"?"Rnm2":"nm2"):"nm1")}
 function nmLabel(p){return nmv(p)||(MODE==="room"?(p===1?"Вы":"Партнёр"):"Ответ "+p)}
-function lastBlock(){return 17}
+function lastBlock(){return 7}
 function showPaywall(){el("paywallModal").classList.add("show")}
 function closePaywall(){el("paywallModal").classList.remove("show")}
 el("paywallClose").onclick=closePaywall;
@@ -1745,7 +1744,7 @@ function applyTelegramAccess(data){
   [3,4,5,6,7].forEach(function(n){if(Array.isArray(blocks[n])&&blocks[n].length>0)B[n]=blocks[n]});
   try{localStorage.setItem("kp_cached_protected_questions",JSON.stringify(blocks))}catch(e){}
   if([3,4,5,6,7].some(function(n){return !Array.isArray(B[n])||B[n].length===0}))throw new Error("protected_questions_missing");
-  FULL=true;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
+  FULL=true;BLOCKS=[1,2,3,4,5,6,7];
   try{localStorage.setItem("kp_full_access","1")}catch(e){}
   updateOverview();chips();
   if(ROOM&&MODE==="room")syncCoupleData(false);
@@ -1758,6 +1757,7 @@ function applyPaidAccess(data){
   if(blk>=8&&blk<=17&&list.some(function(item){return item.locked}))build();
 }
 function refreshPaidAccess(){
+  return Promise.resolve(null);
   if(!ROOM||MODE!=="room")return Promise.resolve(null);
   return coupleApi("/api/purchase/access",{roomCode:ROOM.id}).then(function(data){applyPaidAccess(data);return data}).catch(function(error){
     console.warn("Paid access check failed:",error&&error.code||error);
@@ -1765,6 +1765,7 @@ function refreshPaidAccess(){
   });
 }
 function openPurchaseModal(){
+  return;
   var modal=el("purchaseModal");if(!modal)return;
   var distance=blk===16||blk===17;
   if(el("purchaseMainOffer"))el("purchaseMainOffer").hidden=distance;
@@ -1777,6 +1778,7 @@ function openPurchaseModal(){
   modal.classList.add("show");modal.setAttribute("aria-hidden","false");
 }
 function startPurchase(productId,block){
+  return;
   if(!ROOM||MODE!=="room"){if(el("purchaseNote"))el("purchaseNote").textContent="Сначала откройте вашу общую комнату.";return}
   var buttons=["purchaseSingleCard","purchaseBundleCard","purchaseDistanceCard","purchaseDistanceMainCard"].map(el).filter(Boolean);
   buttons.forEach(function(button){button.disabled=true});
@@ -1843,7 +1845,7 @@ function pollTelegramStatus(sessionId,attempt){
   }
   telegramApi("/api/telegram/status",{sessionId:sessionId}).then(function(data){
     if(data.status==="verified"){
-      applyTelegramAccess(data);closePaywall();roomMsg("Подписка подтверждена! Все пять тем открыты 💗");
+      applyTelegramAccess(data);closePaywall();roomMsg("Подписка подтверждена! Все пять оставшихся тем открыты 💗");
       if(ROOM&&MODE==="room"){
         showBlockRoom();
         window.scrollTo({top:0,behavior:"instant"});
@@ -1860,7 +1862,7 @@ function pollTelegramStatus(sessionId,attempt){
   });
 }
 function revokeUnverifiedTelegramAccess(){
-  FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
+  FULL=false;BLOCKS=[1,2,3,4,5,6,7];
   [3,4,5,6,7].forEach(function(n){B[n]=[]});
   try{localStorage.removeItem("kp_cached_protected_questions");localStorage.removeItem("kp_full_access")}catch(e){}
   updateOverview();chips();
@@ -2079,7 +2081,7 @@ function enterRoom(code,initialMembers){
   ROOM={id:code,members:Array.isArray(initialMembers)?initialMembers.slice():[]};DN={};REV={};FETCH={};sset("room",code);listenRoom();startGame("room",true);startCoupleSync();
   /* После соединения участников сервер повторно проверяет доступ пары. */
   authP.then(restoreTelegramAccess).catch(function(){});
-  refreshPaidAccess();
+  // Платёжная модель временно отключена: доступ открывается только подпиской на канал.
 }
 el("rcreate").onclick=async function(){
   showRoomLoading("Создаём вашу комнату…","Подключаемся и сохраняем комнату");saveName();roomMsg("Подключаемся к Firebase…");
@@ -2278,7 +2280,7 @@ function draw(dir){
   var jp=el("journeyProgress");if(jp){jp.style.display=blk>=18?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
   saveJourneyPosition();
   el("prev").disabled=i===0&&blk===1;
-  el("next").textContent=onLocked?"Варианты покупки":(atEnd?(blk<lastBlock()?"К следующему блоку":"Сначала"):(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
+  el("next").textContent=onLocked?"Подписаться":(atEnd?(blk<lastBlock()?"К следующему блоку":"Сначала"):(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
   renderAns();renderFin();
   // После смены вопроса прокручиваем к панели «Все блоки», чтобы кнопка оставалась видна.
   requestAnimationFrame(function(){
@@ -2290,7 +2292,7 @@ function draw(dir){
 function go(d){
   if(d<0&&i===0){if(blk===8&&!FULL){blk=2;chips();list=make(blk);i=list.length-1;draw(-1);return}if(blk>1){blk-=1;chips();list=make(blk);i=list.length-1;draw(-1)}return}
   if(d>0&&i>=list.length){if(blk<lastBlock()){blk+=1;chips();build()}else{build()}return}
-  if(d>0&&list[i]&&list[i].locked){openPurchaseModal();return}
+  if(d>0&&list[i]&&list[i].locked){showPaywall();return}
   if(d>0&&list[i]&&list[i].bridge){pendingProtectedBlock=3;showPaywall();return}
   if(d>0&&i<list.length&&!list[i].bridge&&!list[i].intro){
     var currentId=list[i].id;
@@ -2336,7 +2338,7 @@ function updateOverview(){
 function chips(){
   var w=el("chips");w.innerHTML="";updateOverview();
   var meta={"1":["🧩","Узнаём друг друга ближе","Характер, детство и мечты"],"2":["☕","Вкусы и любимое","Еда, музыка и хобби"],"3":["🏠","Наш общий быт","Дом, дела и бюджет"],"4":["✈️","Впечатления и планы","Поездки, свидания и цели"],"5":["🗣️","Учимся понимать друг друга","Ссоры, обиды и примирение"],"6":["❤️","Нежность и близость","Объятия, забота и внимание"],"7":["💋","Интимная жизнь (18+)","Желания, комфорт и границы"],"8":["🤝","Ожидания от отношений","Роли, правила и ожидания"],"9":["🚪","Границы и личное пространство","Личное время и границы"],"10":["👥","Семья, друзья и окружение","Родные, друзья и гости"],"11":["💰","Деньги и будущее","Бюджет, траты и накопления"],"12":["🛡️","Поддержка и кризисы","Стресс, болезни и выгорание"],"13":["⚖️","Доверие, ревность и безопасность","Ревность, доверие и измены"],"14":["🎁","Благодарность и традиции","Ритуалы, свидания и романтика"],"15":["🔥","За закрытой дверью (18+)","Позы, слова и фантазии"],"16":["🌍","На расстоянии","Тоска, созвоны и приезды"],"17":["💌","Сквозь стены","Звонки, письма и ожидание"],"18":["✓","Наши договорённости","Собираем важное в одно место"],"19":["≋","История наших ответов","Всё, чем вы поделились"]};
-  Array.from({length:15},function(_,i){return i+1}).concat([18,19,16,17]).forEach(function(n){
+  Array.from({length:7},function(_,i){return i+1}).concat([18,19]).forEach(function(n){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
     if(n===16){var section=document.createElement("div");section.className="distance-collection-heading";section.innerHTML='<span class="distance-mark">✈️</span><span><b>Отдельная коллекция · На расстоянии</b><small>Два особенных этапа для пар, которые не всегда рядом</small></span><span class="distance-price">149 ₽</span>';w.appendChild(section)}
     var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=17&&PAID_BLOCKS.indexOf(n)<0;
@@ -2344,7 +2346,7 @@ function chips(){
     b.setAttribute("aria-pressed",n===blk?"true":"false");
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
     var top=document.createElement("span");top.className="chip-top";
-    var num=document.createElement("span");num.className="chip-number";num.textContent=n<=17?"ЭТАП "+n:"ВАШЕ";
+    var num=document.createElement("span");num.className="chip-number";num.textContent=n<=7?"ЭТАП "+n:"ВАШЕ";
     var icons=document.createElement("span");icons.className="chip-icons";var ico=document.createElement("span");ico.className="chip-icon";if(lockedTelegram||lockedPaid){ico.classList.add("chip-access-icon");ico.textContent=lockedTelegram?"🔒":"₽";ico.setAttribute("aria-hidden","true")}else{ico.textContent=m[0]}icons.appendChild(ico)
     top.appendChild(num);top.appendChild(icons);
     var title=document.createElement("span");title.className="chip-title";var cleanTitle=TITLES[n],dot=cleanTitle.indexOf(". ");if(dot>0&&dot<4)cleanTitle=cleanTitle.slice(dot+2);title.textContent=cleanTitle;
@@ -2352,7 +2354,7 @@ function chips(){
     var st=blockStats(n),status=document.createElement("span");status.className="chip-status"+(st.done?" done":((st.mine||st.partner||st.answered>0)?" wait":""));
     var dotEl=document.createElement("i");dotEl.className="status-dot";status.appendChild(dotEl);
     var progress=document.createElement("span");progress.className="chip-progress";
-    if(n<=17){
+    if(n<=7){
       var total=st.total||15,mine=0,partner=0;
       for(var q=0;q<Math.min(total,(B[n]||[]).length);q++){
         if(String(sget(K(n,q,1))||"").trim())mine++;
