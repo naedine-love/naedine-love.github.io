@@ -1472,6 +1472,57 @@ app.post("/api/room/progress", async (req, res) => {
   }
 });
 
+app.post("/api/room/drafts", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+  try {
+    const refs = Array.from({ length: 17 }, (_, index) =>
+      ctx.roomRef.collection("drafts").doc((index + 1) + "_" + ctx.user.uid)
+    );
+    const snapshots = await Promise.all(refs.map(ref => ref.get()));
+    const drafts = {};
+    snapshots.forEach((snap, index) => {
+      if (!snap.exists) return;
+      const data = snap.data() || {};
+      if (data.uid === ctx.user.uid && data.block === index + 1) drafts[index + 1] = data.a || {};
+    });
+    return res.json({ ok: true, drafts });
+  } catch (error) {
+    console.error("Room drafts read failed:", error.message);
+    return sendError(res, 503, "room_drafts_failed", "Не удалось восстановить черновики ответов.");
+  }
+});
+
+app.post("/api/room/draft", async (req, res) => {
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+  try {
+    const block = Number(req.body && req.body.block);
+    const answers = req.body && req.body.answers;
+    if (!Number.isInteger(block) || block < 1 || block > 17 ||
+        !answers || typeof answers !== "object" || Array.isArray(answers) ||
+        Object.keys(answers).length > 200 ||
+        Object.values(answers).some(value => typeof value !== "string" || value.length > 5000)) {
+      return sendError(res, 400, "invalid_draft", "Некорректные данные черновика.");
+    }
+    const done = await ctx.roomRef.collection("done").doc(block + "_" + ctx.user.uid).get();
+    if (done.exists) return res.json({ ok: true, unchanged: true });
+    const count = Object.values(answers).filter(value => value.trim()).length;
+    await ctx.roomRef.collection("drafts").doc(block + "_" + ctx.user.uid).set({
+      uid: ctx.user.uid, block, a: answers, count, updated: Date.now()
+    }, { merge: true });
+    await ctx.roomRef.collection("progress").doc(block + "_" + ctx.user.uid).set({
+      uid: ctx.user.uid, block, count, updated: Date.now()
+    }, { merge: true });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Room draft write failed:", error.message);
+    return sendError(res, 503, "room_draft_failed", "Не удалось сохранить черновик ответов.");
+  }
+});
+
 app.post("/api/room/finish", async (req, res) => {
   if (!requireFirebaseReady(res)) return;
   const ctx = await coupleContext(req, res);
