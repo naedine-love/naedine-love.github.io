@@ -144,6 +144,58 @@ app.post("/internal/telegram/membership-sync", async (req, res) => {
   }
 });
 
+/* Render receives Telegram updates; session state and grants are stored only in YDB. */
+function bridgeSecretValid(req) {
+  const supplied = Buffer.from(String(req.get("x-naedine-bridge-secret") || ""));
+  const expected = Buffer.from(String(process.env.TELEGRAM_BRIDGE_SECRET || ""));
+  return !!expected.length && supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
+app.post("/internal/telegram/session/get", async (req, res) => {
+  if (!bridgeSecretValid(req)) return res.sendStatus(401);
+  const sessionId = String(req.body && req.body.sessionId || "");
+  if (!/^[A-Za-z0-9_-]{20,40}$/.test(sessionId)) return sendError(res, 400, "invalid_session", "Ссылка проверки недействительна.");
+  try {
+    const session = await ydbStore.getRecord("telegramLoginSessions", sessionId);
+    if (!session || session.status !== "pending") return sendError(res, 404, "session_not_found", "Сессия проверки не найдена.");
+    if (Number(session.expiresAt) < Date.now()) {
+      await ydbStore.deleteRecord("telegramLoginSessions", sessionId).catch(() => {});
+      return sendError(res, 410, "session_expired", "Время проверки истекло.");
+    }
+    return res.json({ ok: true, session: { uid: String(session.uid || ""), deviceKeyHash: String(session.deviceKeyHash || ""), expiresAt: Number(session.expiresAt) } });
+  } catch (error) {
+    console.error("Telegram session lookup failed:", error.message);
+    return sendError(res, 503, "session_lookup_failed", "Не удалось проверить ссылку.");
+  }
+});
+app.post("/internal/telegram/session/verify", async (req, res) => {
+  if (!bridgeSecretValid(req)) return res.sendStatus(401);
+  const sessionId = String(req.body && req.body.sessionId || "");
+  const telegramId = String(req.body && req.body.telegramId || "");
+  const username = String(req.body && req.body.username || "").slice(0, 64);
+  if (!/^[A-Za-z0-9_-]{20,40}$/.test(sessionId) || !isValidTelegramId(telegramId)) {
+    return sendError(res, 400, "invalid_session_verification", "Некорректный запрос подтверждения.");
+  }
+  try {
+    const session = await ydbStore.getRecord("telegramLoginSessions", sessionId);
+    if (!session) return sendError(res, 404, "session_not_found", "Сессия проверки не найдена.");
+    if (session.status === "verified" && String(session.telegramId || "") === telegramId) return res.json({ ok: true, alreadyVerified: true });
+    if (session.status !== "pending" || Number(session.expiresAt) < Date.now()) {
+      return sendError(res, 410, "session_expired", "Ссылка проверки устарела. Начните заново.");
+    }
+    if (!await getMembership(telegramId)) return sendError(res, 403, "not_subscribed", "Подписка на канал «Наедине» не найдена.");
+    await grantAccess(String(session.uid), { id: telegramId, username });
+    await grantDeviceAccess(String(session.deviceKeyHash || ""), { id: telegramId }, String(session.uid));
+    await ydbStore.putRecord("telegramLoginSessions", sessionId, {
+      ...session, status: "verified", telegramId, verifiedAt: Date.now()
+    });
+    return res.json({ ok: true, verified: true });
+  } catch (error) {
+    console.error("Telegram session verification failed:", error.message);
+    return sendError(res, error.code === "telegram_membership_not_synced" ? 409 : 503,
+      error.code || "session_verification_failed", error.message || "Не удалось подтвердить подписку.");
+  }
+});
+
 async function getPrivateTelegram(uid) {
   const path = "users/" + String(uid) + "/private";
   const current = await ydbStore.getRecord(path, "telegram");
