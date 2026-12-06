@@ -8,6 +8,7 @@ on:
       - "telegram-id.js"
       - "room-store.js"
       - "test/**"
+      - "*.test.js"
       - "ydb-store.js"
       - "questions/**"
       - "package.json"
