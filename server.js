@@ -156,6 +156,18 @@ function bridgeSecretValid(req) {
   const expected = Buffer.from(String(process.env.TELEGRAM_BRIDGE_SECRET || ""));
   return !!expected.length && supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
 }
+app.post("/internal/telegram/entitlement/get", async (req, res) => {
+  if (!bridgeSecretValid(req)) return res.sendStatus(401);
+  const uid = String(req.body && req.body.uid || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return sendError(res, 400, "invalid_uid", "Некорректный пользователь.");
+  try {
+    const entitlement = await ydbStore.getRecord("users/" + uid + "/entitlements", "telegram");
+    return res.json({ ok: true, entitlement: entitlement || null });
+  } catch (error) {
+    console.error("Telegram entitlement lookup failed:", error.message);
+    return sendError(res, 503, "entitlement_lookup_failed", "Не удалось проверить доступ.");
+  }
+});
 app.post("/internal/telegram/session/get", async (req, res) => {
   if (!bridgeSecretValid(req)) return res.sendStatus(401);
   const sessionId = String(req.body && req.body.sessionId || "");
