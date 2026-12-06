@@ -2507,7 +2507,7 @@ function coupleApi(path,payload){
     if(!firebase||!firebase.auth().currentUser)throw new Error("auth_required");
     return firebase.auth().currentUser.getIdToken(true);
   }).then(function(token){
-    return fetch(ACCESS_API_URL+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload||{})});
+    return fetch(ROOM_API_URL+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload||{})});
   }).then(function(response){return response.json().then(function(data){
     if(!response.ok){var error=new Error(data.message||data.code||"couple_api_failed");error.code=data.code||"couple_api_failed";throw error}
     return data;
