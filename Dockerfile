@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
 
-COPY server.js ydb-store.js ./
+COPY server.js ydb-store.js telegram-id.js ./
 COPY questions ./questions
 
 ENV NODE_ENV=production
