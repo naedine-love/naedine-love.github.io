@@ -1720,7 +1720,7 @@ try{if(typeof firebase!=="undefined"){
   /* Сначала восстанавливаем подтверждённую комнату, и только потом создаём анонимную сессию. */
   authP=firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(async function(){
     if(ROOM_TRANSFER_QUERY_TOKEN){
-      var response=await fetch(ACCESS_API_URL+"/api/room-transfer/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:ROOM_TRANSFER_QUERY_TOKEN})});
+      var response=await fetch(ROOM_API_URL+"/api/room-transfer/redeem",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:ROOM_TRANSFER_QUERY_TOKEN})});
       var data=await response.json();
       if(!response.ok||!data.ok||!data.customToken)throw new Error(data.message||"Не удалось перенести комнату. Создайте новую ссылку.");
       var credential=await firebase.auth().signInWithCustomToken(data.customToken);
