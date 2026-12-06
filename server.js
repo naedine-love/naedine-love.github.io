@@ -26,6 +26,7 @@ app.use((req, res, next) => {
   if (req.method === "OPTIONS") return res.sendStatus(204);
   next();
 });
+app.use(express.urlencoded({ extended: false, limit: "32kb" }));
 app.use(express.json({ limit: "32kb" }));
 
 let firebaseReady = false;
@@ -809,6 +810,185 @@ app.post("/api/purchase/order", async (req, res) => {
     }
     console.error("Purchase order creation failed:", error.message);
     return sendError(res, 503, "purchase_order_failed", "Не удалось сохранить заказ. Попробуйте ещё раз.");
+  }
+});
+
+/* Создание платёжной ссылки Robokassa. Цена и товар определяются только сервером. */
+app.post("/api/purchase/checkout", async (req, res) => {
+  if (process.env.PAYMENTS_ENABLED !== "true") return sendError(res, 410, "payments_disabled", "Оплата пока выключена до завершения миграции.");
+  if (!requireFirebaseReady(res)) return;
+  const ctx = await coupleContext(req, res);
+  if (!ctx) return;
+
+  const productId = String(req.body && req.body.productId || "");
+  const block = Number(req.body && req.body.block || 0);
+  const idempotencyKey = String(req.body && req.body.idempotencyKey || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(idempotencyKey)) {
+    return sendError(res, 400, "invalid_idempotency_key", "Не удалось создать заказ. Обновите страницу и попробуйте ещё раз.");
+  }
+
+  let product;
+  if (productId === "block" && Number.isInteger(block) && block >= 8 && block <= 15) {
+    product = { productId: "block", block, amount: 99, title: "Один этап основной программы", blocks: [block] };
+  } else if (productId === "bundle" && block === 0) {
+    product = { productId: "bundle", block: null, amount: 399, title: "Основная программа 8–15", blocks: [8,9,10,11,12,13,14,15] };
+  } else if (productId === "distance" && block === 0) {
+    product = { productId: "distance", block: null, amount: 149, title: "Коллекция «На расстоянии» 16–17", blocks: [16,17] };
+  } else {
+    return sendError(res, 400, "invalid_purchase_product", "Выберите доступный вариант покупки.");
+  }
+
+  const isTest = String(process.env.ROBOKASSA_IS_TEST || "1") !== "0";
+  const merchantLogin = String(process.env.ROBOKASSA_MERCHANT_LOGIN || "").trim();
+  const password1 = String(isTest ? process.env.ROBOKASSA_TEST_PASSWORD1 || "" : process.env.ROBOKASSA_PASSWORD1 || "");
+  if (!merchantLogin || !password1) {
+    return sendError(res, 503, "robokassa_not_configured", "Оплата пока не настроена на сервере. Списаний не будет.");
+  }
+
+  try {
+    const orderId = sha256(ctx.roomCode + ":" + ctx.user.uid + ":" + idempotencyKey).slice(0, 40);
+    const orderRef = ctx.roomRef.collection("purchaseOrders").doc(orderId);
+    let order;
+    let reused = false;
+    await ctx.db.runTransaction(async tx => {
+      const existing = await tx.get(orderRef);
+      if (existing.exists) {
+        const previous = existing.data() || {};
+        if (previous.createdBy !== ctx.user.uid || previous.productId !== product.productId ||
+            Number(previous.block || 0) !== Number(product.block || 0) || Number(previous.amount) !== product.amount) {
+          throw new Error("idempotency_conflict");
+        }
+        if (previous.status === "paid") {
+          order = previous;
+          reused = true;
+          return;
+        }
+        if (previous.checkoutUrl && previous.invoiceId) {
+          order = previous;
+          reused = true;
+          return;
+        }
+      }
+      const invoiceId = String(Date.now()) + String(crypto.randomInt(100, 1000));
+      const outSum = product.amount.toFixed(2);
+      // Return the buyer to the exact room they purchased from.
+      // The room code is already validated by coupleContext and is safe to place in the return URL.
+      const successUrl2 = "https://naedine-love.github.io/full-k7x2m9.html?r=" + encodeURIComponent(ctx.roomCode);
+      const successUrl2Method = "GET";
+      // Robokassa requires SuccessUrl2 and SuccessUrl2Method in the signature
+      // modifier sequence whenever these parameters are sent.
+      const signature = crypto.createHash("md5")
+        .update(merchantLogin + ":" + outSum + ":" + invoiceId + ":" + successUrl2 + ":" + successUrl2Method + ":" + password1, "utf8")
+        .digest("hex");
+      const params = new URLSearchParams({
+        MerchantLogin: merchantLogin,
+        OutSum: outSum,
+        InvId: invoiceId,
+        Description: "Наедине — " + product.title,
+        SuccessUrl2: successUrl2,
+        SuccessUrl2Method: successUrl2Method,
+        SignatureValue: signature,
+        Culture: "ru"
+      });
+      if (isTest) params.set("IsTest", "1");
+      const checkoutUrl = "https://auth.robokassa.ru/Merchant/Index.aspx?" + params.toString();
+      const invoiceRef = ctx.db.collection("robokassaInvoices").doc(invoiceId);
+      const now = Date.now();
+      order = {
+        orderId, roomCode: ctx.roomCode, createdBy: ctx.user.uid,
+        productId: product.productId, block: product.block, blocks: product.blocks,
+        title: product.title, amount: product.amount, currency: "RUB",
+        status: "pending_payment", provider: "robokassa", invoiceId, checkoutUrl,
+        isTest, createdAt: now, updatedAt: now, lifetime: true,
+        sharedWithRoom: true, futureUpdatesIncluded: true
+      };
+      tx.set(orderRef, order);
+      tx.create(invoiceRef, {
+        invoiceId, orderId, roomCode: ctx.roomCode, productId: product.productId,
+        block: product.block, amount: product.amount, currency: "RUB",
+        status: "pending", isTest, createdAt: now
+      });
+    });
+    if (order.status === "paid") {
+      return res.json({ ok: true, alreadyPaid: true, orderId: order.orderId, checkoutUrl: null });
+    }
+    return res.json({
+      ok: true, reused, orderId: order.orderId, amount: order.amount,
+      currency: order.currency, checkoutUrl: order.checkoutUrl, isTest: order.isTest === true
+    });
+  } catch (error) {
+    if (error.message === "idempotency_conflict") {
+      return sendError(res, 409, "idempotency_conflict", "Этот ключ уже использован для другого заказа. Обновите страницу.");
+    }
+    console.error("Robokassa checkout creation failed:", error.message);
+    return sendError(res, 503, "purchase_checkout_failed", "Не удалось подготовить оплату. Попробуйте ещё раз.");
+  }
+});
+
+/* Серверное подтверждение платежа. Доступ выдаётся только после проверки подписи Robokassa. */
+app.post("/api/purchase/robokassa/result", async (req, res) => {
+  const reply = (status, body) => res.status(status).type("text/plain; charset=utf-8").send(body);
+  if (process.env.PAYMENTS_ENABLED !== "true") return reply(410, "payments disabled");
+  const outSum = String(req.body && req.body.OutSum || "");
+  const invoiceId = String(req.body && (req.body.InvId || req.body.InvID) || "");
+  const suppliedSignature = String(req.body && req.body.SignatureValue || "").toLowerCase();
+  const isTest = String(process.env.ROBOKASSA_IS_TEST || "1") !== "0";
+  const password2 = String(isTest ? process.env.ROBOKASSA_TEST_PASSWORD2 || "" : process.env.ROBOKASSA_PASSWORD2 || "");
+  if (!password2 || !/^\d{1,24}$/.test(invoiceId) || !/^\d+(?:\.\d{1,6})?$/.test(outSum) || !/^[a-f0-9]{32}$/.test(suppliedSignature)) {
+    return reply(400, "invalid notification");
+  }
+  const expectedSignature = crypto.createHash("md5")
+    .update(outSum + ":" + invoiceId + ":" + password2, "utf8")
+    .digest("hex");
+  const supplied = Buffer.from(suppliedSignature, "hex");
+  const expected = Buffer.from(expectedSignature, "hex");
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    return reply(400, "invalid signature");
+  }
+  if (!firebaseReady) return reply(503, "firebase unavailable");
+
+  try {
+    const db = admin.firestore();
+    const invoiceRef = db.collection("robokassaInvoices").doc(invoiceId);
+    const invoiceSnap = await invoiceRef.get();
+    if (!invoiceSnap.exists) return reply(404, "invoice not found");
+    const invoice = invoiceSnap.data() || {};
+    const amountCents = Math.round(Number(outSum) * 100);
+    if (invoice.isTest !== isTest || amountCents !== Math.round(Number(invoice.amount) * 100)) {
+      return reply(400, "amount or mode mismatch");
+    }
+    const roomRef = db.collection("rooms").doc(String(invoice.roomCode || ""));
+    const orderRef = roomRef.collection("purchaseOrders").doc(String(invoice.orderId || ""));
+    await db.runTransaction(async tx => {
+      const [currentInvoice, orderSnap, accessSnap] = await Promise.all([
+        tx.get(invoiceRef), tx.get(orderRef), tx.get(roomRef.collection("purchaseAccess").doc("current"))
+      ]);
+      if (!currentInvoice.exists || !orderSnap.exists) throw new Error("purchase_not_found");
+      const current = currentInvoice.data() || {};
+      const order = orderSnap.data() || {};
+      if (current.status === "paid" || order.status === "paid") return;
+      if (current.isTest !== isTest || Math.round(Number(current.amount) * 100) !== amountCents ||
+          Math.round(Number(order.amount) * 100) !== amountCents || order.invoiceId !== invoiceId) {
+        throw new Error("purchase_mismatch");
+      }
+      const access = accessSnap.exists ? (accessSnap.data() || {}) : {};
+      const blocks = Array.isArray(access.blocks) ? access.blocks.map(Number).filter(n => Number.isInteger(n) && n >= 8 && n <= 17) : [];
+      const next = Object.assign({}, access, {
+        blocks: Array.from(new Set(blocks.concat(Array.isArray(order.blocks) ? order.blocks.map(Number) : []))).sort((a,b) => a-b),
+        updatedAt: Date.now(),
+        lifetime: true,
+        sharedWithRoom: true
+      });
+      if (order.productId === "bundle") next.mainBundleActive = true;
+      if (order.productId === "distance") next.distanceBundleActive = true;
+      tx.set(roomRef.collection("purchaseAccess").doc("current"), next, { merge: true });
+      tx.update(orderRef, { status: "paid", provider: "robokassa", paidAt: Date.now(), updatedAt: Date.now() });
+      tx.update(invoiceRef, { status: "paid", paidAt: Date.now(), updatedAt: Date.now() });
+    });
+    return reply(200, "OK" + invoiceId);
+  } catch (error) {
+    console.error("Robokassa result processing failed:", error.message);
+    return reply(503, "processing failed");
   }
 });
 
