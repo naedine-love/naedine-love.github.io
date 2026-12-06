@@ -2996,12 +2996,12 @@ authP.then(async function(){
   if(incomingRoom)return;
   showLobby();
   var savedRoom=sget("room");
-  if(!savedRoom||!db)return;
+  if(!savedRoom)return;
   try{
-    var snap=await withTimeout(db.collection("rooms").doc(savedRoom).get(),10000,"firestore-timeout");
-    var members=snap.exists?(snap.data().members||[]):[];
-    if(!snap.exists||members.indexOf(UID)<0)el("controw").style.display="none";
-  }catch(e){console.warn("Saved room check failed:",e);}
+    var state=await withTimeout(roomApi("/api/room/state",{roomCode:savedRoom}),15000,"room-state-timeout");
+    var members=Array.isArray(state.members)?state.members:[];
+    if(members.indexOf(UID)<0)el("controw").style.display="none";
+  }catch(e){console.warn("Saved YDB room check failed:",e);el("controw").style.display="none";}
 }).catch(function(){showLobby()});
 
 // ===== Naedine reliability & requested UX fixes (v2026-11-26) =====
