@@ -66,6 +66,33 @@ function createRoomStore(store = defaultStore) {
     },
     async listRoomRecords(roomCode, collectionName, limit) {
       return store.listRecords(roomPath(roomCode, collectionName), limit);
+    },
+    async runRoomTransaction(roomCode, callback, options) {
+      if (typeof callback !== "function") throw new TypeError("A room transaction callback is required");
+      if (typeof store.runTransaction !== "function") {
+        throw new TypeError("The document store does not support transactions");
+      }
+      const room = normalizeRoomCode(roomCode);
+      return store.runTransaction(async tx => callback(Object.freeze({
+        async getRoom() {
+          return tx.getRecord("rooms", room);
+        },
+        async putRoom(data) {
+          return tx.putRecord("rooms", room, data);
+        },
+        async getRecord(collectionName, documentId) {
+          return tx.getRecord(roomPath(room, collectionName), normalizeDocumentId(documentId));
+        },
+        async putRecord(collectionName, documentId, data) {
+          return tx.putRecord(roomPath(room, collectionName), normalizeDocumentId(documentId), data);
+        },
+        async deleteRecord(collectionName, documentId) {
+          return tx.deleteRecord(roomPath(room, collectionName), normalizeDocumentId(documentId));
+        },
+        async listRecords(collectionName, limit) {
+          return tx.listRecords(roomPath(room, collectionName), limit);
+        }
+      })), options);
     }
   });
 }
