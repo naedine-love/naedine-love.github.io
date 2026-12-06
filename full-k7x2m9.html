@@ -1624,6 +1624,8 @@ var PAID_BUNDLE=false;
 var PAID_DISTANCE=false;
 var BLOCKS=[1,2,3,4,5,6,7], CHANNEL_URL="https://t.me/zhenazekaa";
 var ACCESS_API_URL="https://naedine-telegram-access.onrender.com";
+var ROOM_API_URL="https://bbah6qt4vvkh3h5nls27.containers.yandexcloud.net";
+var roomPollTimer=null;
 var pendingProtectedBlock=3;
 var TITLES={"1":"1. Узнаём друг друга ближе","2":"2. Вкусы и любимое","3":"3. Наш общий быт","4":"4. Впечатления и планы","5":"5. Учимся понимать друг друга","6":"6. Нежность и близость","7":"7. Интимная жизнь (18+)","8":"8. Ожидания от отношений","9":"9. Границы и личное пространство","10":"10. Семья, друзья и окружение","11":"11. Деньги и будущее","12":"12. Поддержка и кризисы","13":"13. Доверие и безопасность","14":"14. Благодарность и традиции","15":"15. За закрытой дверью (18+)","16":"16. На расстоянии","17":"17. Сквозь стены","18":"Наши договорённости","19":"Все ответы"};
 var DAILY_QUESTIONS=[
@@ -1888,7 +1890,7 @@ function withTimeout(p,ms,tag){return Promise.race([p,new Promise(function(_,rej
 function errText(e){var c=(e&&e.code)||(e&&e.message)||"";
   if(c==="nofirebase")return "Нужен интернет и обычный браузер: игра вдвоём сейчас недоступна.";
   if(c==="auth-timeout")return "Нет ответа от Firebase. Проверьте интернет и включён ли анонимный вход.";
-  if(c==="firestore-timeout")return "Сервер не отвечает. Проверьте, что в Firebase создана база Firestore и опубликованы правила.";
+  if(c==="firestore-timeout"||c==="room-state-timeout"||c==="room-create-timeout"||c==="room-join-timeout")return "Сервер комнаты не ответил вовремя. Проверьте интернет и попробуйте ещё раз.";
   if(c==="auth/operation-not-supported-in-this-environment"||location.protocol==="file:")return "Игра вдвоём работает только когда страница открыта по ссылке (https://…), а не как файл.";
   if(c==="permission-denied")return "Firebase запретил действие. Проверьте правила Firestore (Rules) и код комнаты.";
   if(c==="unavailable")return "Нет связи с сервером. Проверьте интернет.";
@@ -1920,11 +1922,18 @@ function migrateLegacyRoomData(roomCode){
     }
   });
 }
-function stopListen(){unsubs.forEach(function(u){try{u()}catch(e){}});unsubs=[];Object.keys(progressTimers).forEach(function(k){clearTimeout(progressTimers[k])});progressTimers={};if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null}if(typingTimer){clearTimeout(typingTimer);typingTimer=null}isTyping=false;stopCoupleSync()}
+function stopListen(){
+  if(roomPollTimer){clearInterval(roomPollTimer);roomPollTimer=null}
+  unsubs.forEach(function(u){try{u()}catch(e){}});unsubs=[];
+  Object.keys(progressTimers).forEach(function(k){clearTimeout(progressTimers[k])});progressTimers={};
+  if(presenceTimer){clearInterval(presenceTimer);presenceTimer=null}
+  if(typingTimer){clearTimeout(typingTimer);typingTimer=null}
+  isTyping=false;stopCoupleSync();
+}
 function writePresence(active){
-  if(!db||!ROOM||!UID)return Promise.resolve();
-  var safeBlock=Math.min(15,Math.max(1,Number(blk)||1));
-  return db.collection("rooms").doc(ROOM.id).collection("presence").doc(UID).set({uid:UID,active:!!active,lastSeen:Date.now(),typing:!!(active&&isTyping),typingBlock:safeBlock,typingAt:Date.now()},{merge:true}).catch(function(e){console.error("Firestore presence write failed:",e);roomMsg(errText(e))});
+  if(!ROOM||!UID)return Promise.resolve();
+  var safeBlock=Math.min(17,Math.max(1,Number(blk)||1));
+  return roomApi("/api/room/presence",{roomCode:ROOM.id,active:!!active,typing:!!(active&&isTyping),block:safeBlock}).catch(function(e){console.error("YDB presence write failed:",e);roomMsg(errText(e))});
 }
 function setTyping(active){
   if(typingTimer){clearTimeout(typingTimer);typingTimer=null}
@@ -1939,23 +1948,34 @@ function updatePartnerPresence(){
   elp.querySelector("span").textContent=typing?"Партнёр сейчас отвечает…":(online?"Партнёр сейчас в комнате":"Партнёр не в сети · ответы сохраняются на вашем устройстве");
 }
 function listenRoom(){
-  stopListen();PRES={};
-  var ref=db.collection("rooms").doc(ROOM.id), onErr=function(e){roomMsg(errText(e))};
-  unsubs.push(ref.onSnapshot(function(d){if(d.exists){ROOM.members=d.data().members||[];afterSync()}},onErr));
-  writePresence(true);presenceTimer=setInterval(function(){writePresence(true);updatePartnerPresence()},25000);
-  unsubs.push(ref.collection("presence").onSnapshot(function(snap){
-    PRES={};snap.forEach(function(doc){var d=doc.data();if(d&&d.uid)PRES[d.uid]=d});updatePartnerPresence();
-  },onErr));
-  unsubs.push(ref.collection("progress").onSnapshot(function(snap){
-    PRG={};snap.forEach(function(doc){var d=doc.data();if(!d||d.block<1||d.block>15)return;var o=PRG[d.block]||(PRG[d.block]={me:0,partner:0});if(d.uid===UID)o.me=d.count||0;else o.partner=d.count||0});
-    updateLiveTally();if(el("blockRoom").style.display!=="none")chips();
-  },onErr));
-  unsubs.push(ref.collection("done").onSnapshot(function(snap){
-    DN={};
-    snap.forEach(function(doc){var d=doc.data();if(!d)return;var o=DN[d.block]||(DN[d.block]={me:false,partner:false,pname:""});
-      if(d.uid===UID)o.me=true;else{o.partner=true;o.pname=d.name||""}});
+  stopListen();PRES={};PRG={};DN={};
+  function applyState(data){
+    if(!data||!ROOM||data.roomCode!==ROOM.id)return;
+    ROOM.members=Array.isArray(data.members)?data.members:[];
+    PRES={};(data.presence||[]).forEach(function(d){if(d&&d.uid)PRES[d.uid]=d});
+    PRG={};(data.progress||[]).forEach(function(d){
+      if(!d||d.block<1||d.block>17)return;
+      var o=PRG[d.block]||(PRG[d.block]={me:0,partner:0});
+      if(d.uid===UID)o.me=Number(d.count)||0;else o.partner=Number(d.count)||0;
+    });
+    DN={};(data.done||[]).forEach(function(d){
+      if(!d||d.block<1||d.block>17)return;
+      var o=DN[d.block]||(DN[d.block]={me:false,partner:false,pname:""});
+      if(d.uid===UID)o.me=true;else{o.partner=true;o.pname=d.name||""}
+    });
     afterSync();
-  },onErr));
+  }
+  var busy=false;
+  function refresh(){
+    if(busy||!ROOM)return;busy=true;
+    roomApi("/api/room/state",{roomCode:ROOM.id}).then(applyState).catch(function(e){
+      console.error("YDB room state failed:",e);
+      if(e.code==="room_not_found"||e.code==="not_room_member")roomMsg("Комната больше недоступна. Проверьте приглашение.");
+    }).finally(function(){busy=false});
+  }
+  writePresence(true);refresh();
+  presenceTimer=setInterval(function(){writePresence(true);updatePartnerPresence()},25000);
+  roomPollTimer=setInterval(refresh,4000);
 }
 function afterSync(){
   updateLiveTally();updatePartnerPresence();
@@ -1966,8 +1986,7 @@ function afterSync(){
 function answerCount(b){var count=0;B[b].forEach(function(q,id){if(String(sget("R"+b+"_"+id+"_1")||"").trim())count++});return count}
 function publishProgress(b){
   if(MODE!=="room"||!ROOM||!UID||DN[b]&&DN[b].me)return;
-  var count=answerCount(b),ref=db.collection("rooms").doc(ROOM.id).collection("progress").doc(b+"_"+UID);
-  ref.set({uid:UID,block:b,count:count,updated:Date.now()},{merge:true}).catch(function(e){roomMsg(errText(e))});
+  roomApi("/api/room/progress",{roomCode:ROOM.id,block:Number(b),count:answerCount(b)}).catch(function(e){roomMsg(errText(e))});
 }
 function scheduleProgress(b){if(MODE!=="room")return;clearTimeout(progressTimers[b]);progressTimers[b]=setTimeout(function(){publishProgress(b)},450)}
 function updateLiveTally(){
@@ -1980,25 +1999,20 @@ function updateLiveTally(){
   updatePartnerPresence();
 }
 function fetchPartner(b,pname){
-  var pu=partnerUid();if(!pu)return;FETCH[b]=true;
-  db.collection("rooms").doc(ROOM.id).collection("answers").doc(b+"_"+pu).get().then(function(doc){
-    FETCH[b]=false;if(!doc.exists)return;
-    var a=doc.data().a||{};Object.keys(a).forEach(function(id){sset("R"+b+"_"+id+"_2",a[id]||"")});
-    if(pname)sset("Rnm2",pname);REV[b]=true;
+  var pu=partnerUid();if(!pu||!ROOM)return;FETCH[b]=true;
+  roomApi("/api/room/answers",{roomCode:ROOM.id,block:Number(b)}).then(function(data){
+    FETCH[b]=false;var a=data.answers||{};
+    Object.keys(a).forEach(function(id){sset("R"+b+"_"+id+"_2",a[id]||"")});
+    if(data.name||pname)sset("Rnm2",data.name||pname);REV[b]=true;
     el("ans").classList.remove("answer-reveal");void el("ans").offsetWidth;el("ans").classList.add("answer-reveal");
-    /* Обновляем открытый экран сразу после получения ответов, без перезагрузки страницы. */
-    renderAns();renderFin();
-    if(blk===19)renderResults();
+    renderAns();renderFin();if(blk===19)renderResults();
     if(el("blockRoom").style.display!=="none")chips();
     if(blk===b)roomMsg("Ответы партнёра получены. Они доступны в разделе «Результаты».");
-  }).catch(function(e){FETCH[b]=false;roomMsg(errText(e))});
+  }).catch(function(e){FETCH[b]=false;if(e.code!=="answers_locked")roomMsg(errText(e))});
 }
 function finishBlock(b){
   var a={};B[b].forEach(function(q,id){a[id]=sget("R"+b+"_"+id+"_1")});
-  var col=db.collection("rooms").doc(ROOM.id);
-  return col.collection("progress").doc(b+"_"+UID).set({uid:UID,block:b,count:B[b].length,updated:Date.now()},{merge:true}).then(function(){return col.collection("answers").doc(b+"_"+UID).set({uid:UID,block:b,a:a,ts:Date.now()})}).then(function(){
-    return col.collection("done").doc(b+"_"+UID).set({uid:UID,block:b,name:nmv(1)||"",ts:Date.now()});
-  });
+  return roomApi("/api/room/finish",{roomCode:ROOM.id,block:Number(b),answers:a,name:nmv(1)||""});
 }
 function saveName(){sset("nm1",el("myname").value.trim())}
 function applyRoomModalLayout(){
@@ -2084,12 +2098,14 @@ function enterRoom(code,initialMembers){
   // Платёжная модель временно отключена: доступ открывается только подпиской на канал.
 }
 el("rcreate").onclick=async function(){
-  showRoomLoading("Создаём вашу комнату…","Подключаемся и сохраняем комнату");saveName();roomMsg("Подключаемся к Firebase…");
-  try{await withTimeout(authP,12000,"auth-timeout");roomMsg("Создаём комнату…");
-    var code=genCode();await withTimeout(db.collection("rooms").doc(code).set({members:[UID],created:Date.now()}),12000,"firestore-timeout");
-    enterRoom(code,[UID]);showRoomCode(code);roomMsg("")}
-  catch(e){roomMsg(errText(e))}finally{hideRoomLoading()}
+  showRoomLoading("Создаём вашу комнату…","Подключаемся и сохраняем комнату");saveName();roomMsg("Подключаемся…");
+  try{
+    await withTimeout(authP,12000,"auth-timeout");
+    var created=await withTimeout(roomApi("/api/room/create",{}),20000,"room-create-timeout");
+    enterRoom(created.roomCode,created.members);showRoomCode(created.roomCode);roomMsg("");
+  }catch(e){roomMsg(errText(e))}finally{hideRoomLoading()}
 };
+
 async function joinRoomByCode(rawCode){
   saveName();var code=String(rawCode||"").trim().toUpperCase().replace(/\s+/g,"");
   if(!code){roomMsg("Введите код комнаты.");return false}
@@ -2097,35 +2113,19 @@ async function joinRoomByCode(rawCode){
   try{
     await withTimeout(authP,12000,"auth-timeout");
     if(!UID||!firebase.auth().currentUser||firebase.auth().currentUser.uid!==UID)throw new Error("Не удалось подтвердить аккаунт. Обновите страницу и откройте приглашение ещё раз.");
-    var ref=db.collection("rooms").doc(code);
-    var snap=await withTimeout(ref.get(),12000,"firestore-timeout");
-    if(!snap.exists){roomMsg("Комната не найдена. Проверьте ссылку-приглашение.");return false}
-    var before=snap.data().members||[];
-    if(before.indexOf(UID)<0){
-      if(before.length>=2){roomMsg("В этой комнате уже двое.");return false}
-      if(before.length!==1||!before[0]){roomMsg("Не удалось проверить состав комнаты. Попросите создать новое приглашение.");return false}
-      if(before[0]===UID){roomMsg("Это тот же аккаунт, который создал комнату. Откройте приглашение на другом аккаунте.");return false}
-      await withTimeout(ref.update({members:[before[0],UID]}),12000,"room-join-write-timeout");
-    }
-    // Не показываем комнату как подключённую, пока Firestore не подтвердит UID.
-    var confirmed=await withTimeout(ref.get(),12000,"room-join-verify-timeout");
-    if(!confirmed.exists){roomMsg("Комната не найдена после подключения. Попробуйте открыть приглашение ещё раз.");return false}
-    var members=confirmed.data().members||[];
-    if(members.indexOf(UID)<0){
-      roomMsg("Firebase не подтвердил подключение второго участника. Обновите страницу и попробуйте ещё раз.");
-      console.error("Room membership verification failed", {room:code, memberCount:members.length});
-      return false;
-    }
-    enterRoom(code,members);roomMsg("");return true;
+    var joined=await withTimeout(roomApi("/api/room/join",{roomCode:code}),20000,"room-join-timeout");
+    if(!Array.isArray(joined.members)||joined.members.indexOf(UID)<0)throw new Error("Сервер не подтвердил подключение участника.");
+    enterRoom(code,joined.members);roomMsg("");return true;
   }catch(e){
-    console.error("Room invite join failed", {room:code,code:e&&e.code,message:e&&e.message});
-    var message=errText(e);
-    if(e&&e.code==="permission-denied")message="Firebase запретил добавление второго участника. Нужно проверить правила доступа Firestore.";
-    else if(e&&/room-join-(write|verify)-timeout/.test(e.message||""))message="Firebase не ответил при подключении. Проверьте интернет и откройте приглашение ещё раз.";
-    roomMsg(message||"Не удалось подключиться к комнате. Попробуйте открыть ссылку ещё раз.");
+    console.error("YDB room invite join failed",{room:code,code:e&&e.code,message:e&&e.message});
+    if(e.code==="room_not_found")roomMsg("Комната не найдена. Проверьте ссылку-приглашение.");
+    else if(e.code==="room_full")roomMsg("В этой комнате уже двое.");
+    else if(e.code==="invalid_room_members")roomMsg("Не удалось проверить состав комнаты. Попросите создать новое приглашение.");
+    else roomMsg(errText(e));
     return false;
   }finally{hideRoomLoading()}
 }
+
 el("rjoin").onclick=function(){joinRoomByCode(el("rcode").value)};
 el("pcont").onclick=async function(){
   saveName();var code=sget("room");
@@ -2133,15 +2133,13 @@ el("pcont").onclick=async function(){
   showRoomLoading("Возвращаем вас в комнату…","Восстанавливаем подключение и ваши ответы");roomMsg("Проверяем комнату…");
   try{
     await withTimeout(authP,12000,"auth-timeout");
-    var snap=await withTimeout(db.collection("rooms").doc(code).get(),12000,"firestore-timeout");
-    var members=snap.exists?(snap.data().members||[]):[];
-    if(!snap.exists||members.indexOf(UID)<0){el("controw").style.display="none";roomMsg("Эта комната больше недоступна. Можно создать новую или войти по коду.");return}
-    enterRoom(code,members);
-    showBlockRoom();
-    window.scrollTo({top:0,behavior:"smooth"});
-    roomMsg("");
+    var state=await withTimeout(roomApi("/api/room/state",{roomCode:code}),20000,"room-state-timeout");
+    var members=Array.isArray(state.members)?state.members:[];
+    if(members.indexOf(UID)<0){el("controw").style.display="none";roomMsg("Эта комната больше недоступна. Можно создать новую или войти по коду.");return}
+    enterRoom(code,members);showBlockRoom();window.scrollTo({top:0,behavior:"smooth"});roomMsg("");
   }catch(e){roomMsg(errText(e))}finally{hideRoomLoading()}
 };
+
 el("plocal").onclick=function(){saveName();startGame("local",false)};
 el("back").onclick=function(){showLobby()};
 el("allBlocks").onclick=function(){chips();showBlockRoom();window.scrollTo({top:0,behavior:"smooth"})};
@@ -2491,6 +2489,17 @@ function coupleFormatDate(ms){
 function coupleFormatDateTime(ms){
   if(!ms)return "";
   try{return new Date(ms).toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}catch(e){return ""}
+}
+function roomApi(path,payload){
+  return authP.then(function(){
+    if(!firebase||!firebase.auth().currentUser)throw new Error("auth_required");
+    return firebase.auth().currentUser.getIdToken(true);
+  }).then(function(token){
+    return fetch(ROOM_API_URL+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload||{})});
+  }).then(function(response){return response.json().then(function(data){
+    if(!response.ok){var error=new Error(data.message||data.code||"room_api_failed");error.code=data.code||"room_api_failed";throw error}
+    return data;
+  })});
 }
 function coupleApi(path,payload){
   return authP.then(function(){
