@@ -97,17 +97,53 @@ async function getMembership(telegramId) {
     error.code = "invalid_telegram_id";
     throw error;
   }
-  // Render maintains this cache from successful Telegram API checks and
-  // Telegram chat_member updates. Yandex reads Firebase directly, avoiding
-  // the unreliable Yandex-to-Render TLS route.
+  // Render bridge mirrors verified Telegram membership into YDB. Prefer a
+  // recent YDB value; Firebase remains a temporary fallback during rollout.
+  const cached = await ydbStore.getRecord("telegramMemberships", id).catch(() => null);
+  if (cached && typeof cached.subscribed === "boolean" &&
+      Number(cached.updatedAt || 0) >= Date.now() - 10 * 60 * 1000) {
+    return cached.subscribed === true;
+  }
   const snap = await admin.firestore().collection("telegramMemberships").doc(id).get();
   if (!snap.exists || typeof snap.data().subscribed !== "boolean") {
     const error = new Error("Статус подписки ещё не синхронизирован. Повторно подтвердите Telegram через бота.");
     error.code = "telegram_membership_not_synced";
     throw error;
   }
-  return snap.data().subscribed === true;
+  const data = snap.data();
+  await ydbStore.putRecord("telegramMemberships", id, {
+    telegramId: id, subscribed: data.subscribed === true,
+    source: String(data.source || "firebase_fallback"),
+    updatedAt: Number(data.updatedAt || Date.now())
+  });
+  return data.subscribed === true;
 }
+/* Authenticated membership mirror from the Render Telegram bridge. */
+app.post("/internal/telegram/membership-sync", async (req, res) => {
+  const supplied = Buffer.from(String(req.get("x-naedine-bridge-secret") || ""));
+  const expected = Buffer.from(String(process.env.TELEGRAM_BRIDGE_SECRET || ""));
+  if (!expected.length || supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    return res.sendStatus(401);
+  }
+  const telegramId = String(req.body && req.body.telegramId || "");
+  const subscribed = req.body && req.body.subscribed;
+  const updatedAt = Number(req.body && req.body.updatedAt || Date.now());
+  if (!isValidTelegramId(telegramId) || typeof subscribed !== "boolean" ||
+      !Number.isFinite(updatedAt) || updatedAt < 0 || updatedAt > Date.now() + 60 * 1000) {
+    return sendError(res, 400, "invalid_membership", "Некорректный статус подписки.");
+  }
+  try {
+    await ydbStore.putRecord("telegramMemberships", telegramId, {
+      telegramId, subscribed, source: String(req.body && req.body.source || "render_bridge").slice(0, 40),
+      updatedAt
+    });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error("Telegram membership mirror failed:", error.message);
+    return sendError(res, 503, "membership_sync_failed", "Не удалось сохранить статус подписки.");
+  }
+});
+
 async function getPrivateTelegram(uid) {
   const path = "users/" + String(uid) + "/private";
   const current = await ydbStore.getRecord(path, "telegram");
