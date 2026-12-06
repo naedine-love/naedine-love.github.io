@@ -207,6 +207,14 @@ function createFirestoreRoomAdapter(store = defaultStore, roomCodeValue) {
             const next = opts.merge ? Object.assign({}, await tx.getRecord(target.path, target.id) || {}, data) : data;
             return tx.putRecord(target.path, target.id, next);
           },
+          async create(ref, data) {
+            const target = txRef(ref);
+            const existing = await tx.getRecord(target.path, target.id);
+            if (existing !== null && existing !== undefined) {
+              throw Object.assign(new Error("Document already exists"), { code: "ALREADY_EXISTS" });
+            }
+            return tx.putRecord(target.path, target.id, data);
+          },
           async update(ref, data) {
             const target = txRef(ref), current = await tx.getRecord(target.path, target.id);
             if (!current) throw new Error("Document does not exist");
