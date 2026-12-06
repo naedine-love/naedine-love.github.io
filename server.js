@@ -660,6 +660,51 @@ function requireFirebaseReady(res) {
   }
   return true;
 }
+
+const ROOM_DATA_COLLECTIONS = [
+  "done", "activities", "purchaseOrders", "purchaseAccess", "profiles",
+  "dailyAnswers", "ideas", "letters", "compliments", "coupleDates",
+  "games", "coupleMemories", "answers"
+];
+const roomMigrationInFlight = new Map();
+
+async function ensureRoomDataInYdb(roomCode) {
+  const markerPath = "rooms/" + roomCode + "/migrationMeta";
+  const markerId = "couple-api-v1";
+  const existingMarker = await ydbStore.getRecord(markerPath, markerId);
+  if (existingMarker && existingMarker.status === "completed") return true;
+  if (roomMigrationInFlight.has(roomCode)) return roomMigrationInFlight.get(roomCode);
+
+  const task = (async () => {
+    const firestoreRoomRef = admin.firestore().collection("rooms").doc(roomCode);
+    const firestoreRoom = await firestoreRoomRef.get();
+    if (!firestoreRoom.exists) return false;
+
+    // Firestore remains the source of truth for this one-time room backfill.
+    // Re-running after a partial failure is safe because every write is an UPSERT.
+    await ydbStore.putRecord("rooms", roomCode, firestoreRoom.data() || {});
+    let copied = 1;
+    for (const collectionName of ROOM_DATA_COLLECTIONS) {
+      const snapshot = await firestoreRoomRef.collection(collectionName).get();
+      for (const document of snapshot.docs) {
+        await ydbStore.putRecord("rooms/" + roomCode + "/" + collectionName, document.id, document.data() || {});
+        copied++;
+      }
+    }
+    await ydbStore.putRecord(markerPath, markerId, {
+      status: "completed",
+      version: 1,
+      copiedDocuments: copied,
+      completedAt: Date.now()
+    });
+    return true;
+  })();
+
+  roomMigrationInFlight.set(roomCode, task);
+  try { return await task; }
+  finally { roomMigrationInFlight.delete(roomCode); }
+}
+
 async function coupleContext(req, res) {
   const user = await firebaseUser(req, res);
   if (!user) return null;
@@ -673,6 +718,11 @@ async function coupleContext(req, res) {
     return null;
   }
   try {
+    const roomBackfillComplete = await ensureRoomDataInYdb(roomCode);
+    if (!roomBackfillComplete) {
+      sendError(res, 404, "room_not_found", "Комната не найдена.");
+      return null;
+    }
     const adapter = createFirestoreRoomAdapter(ydbStore, roomCode);
     const roomSnap = await adapter.roomRef.get();
     if (!roomSnap.exists) {
