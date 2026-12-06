@@ -97,7 +97,8 @@ async function getMembership(telegramId) {
     error.code = "invalid_telegram_id";
     throw error;
   }
-  // YDB is the only membership store. For stale/missing cache entries, ask
+  // YDB is authoritative for Telegram membership; Render only verifies live Telegram state.
+  // For stale/missing cache entries, ask
   // the Render bridge to verify the live Telegram membership; the bridge
   // writes the verified result back through /internal/telegram/membership-sync.
   const cached = await ydbStore.getRecord("telegramMemberships", id).catch(() => null);
