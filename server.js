@@ -1148,7 +1148,6 @@ app.post("/api/purchase/checkout", async (req, res) => {
       });
       if (isTest) params.set("IsTest", "1");
       const checkoutUrl = "https://auth.robokassa.ru/Merchant/Index.aspx?" + params.toString();
-      const invoiceRef = ctx.db.collection("robokassaInvoices").doc(invoiceId);
       const now = Date.now();
       order = {
         orderId, roomCode: ctx.roomCode, createdBy: ctx.user.uid,
@@ -1158,8 +1157,8 @@ app.post("/api/purchase/checkout", async (req, res) => {
         isTest, createdAt: now, updatedAt: now, lifetime: true,
         sharedWithRoom: true, futureUpdatesIncluded: true
       };
-      await tx.set(orderRef, order);
-      tx.create(invoiceRef, {
+      await tx.putRecord("rooms/" + ctx.roomCode + "/purchaseOrders", orderId, order);
+      await tx.putRecord("robokassaInvoices", invoiceId, {
         invoiceId, orderId, roomCode: ctx.roomCode, productId: product.productId,
         block: product.block, amount: product.amount, currency: "RUB",
         status: "pending", isTest, createdAt: now
@@ -1201,45 +1200,43 @@ app.post("/api/purchase/robokassa/result", async (req, res) => {
   if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
     return reply(400, "invalid signature");
   }
-  if (!firebaseReady) return reply(503, "firebase unavailable");
+  if (!ydbStore.isConfigured()) return reply(503, "database unavailable");
 
   try {
-    const db = admin.firestore();
-    const invoiceRef = db.collection("robokassaInvoices").doc(invoiceId);
-    const invoiceSnap = await invoiceRef.get();
-    if (!invoiceSnap.exists) return reply(404, "invoice not found");
-    const invoice = invoiceSnap.data() || {};
+    const invoice = await ydbStore.getRecord("robokassaInvoices", invoiceId);
+    if (!invoice) return reply(404, "invoice not found");
     const amountCents = Math.round(Number(outSum) * 100);
     if (invoice.isTest !== isTest || amountCents !== Math.round(Number(invoice.amount) * 100)) {
       return reply(400, "amount or mode mismatch");
     }
-    const roomRef = db.collection("rooms").doc(String(invoice.roomCode || ""));
-    const orderRef = roomRef.collection("purchaseOrders").doc(String(invoice.orderId || ""));
-    await db.runTransaction(async tx => {
-      const [currentInvoice, orderSnap, accessSnap] = await Promise.all([
-        tx.get(invoiceRef), tx.get(orderRef), tx.get(roomRef.collection("purchaseAccess").doc("current"))
+    const roomCode = String(invoice.roomCode || "");
+    const orderId = String(invoice.orderId || "");
+    if (!ROOM_CODE_RE.test(roomCode) || !orderId) return reply(400, "invalid invoice");
+    await ydbStore.runTransaction(async tx => {
+      const [currentInvoice, order, access] = await Promise.all([
+        tx.getRecord("robokassaInvoices", invoiceId),
+        tx.getRecord("rooms/" + roomCode + "/purchaseOrders", orderId),
+        tx.getRecord("rooms/" + roomCode + "/purchaseAccess", "current")
       ]);
-      if (!currentInvoice.exists || !orderSnap.exists) throw new Error("purchase_not_found");
-      const current = currentInvoice.data() || {};
-      const order = orderSnap.data() || {};
-      if (current.status === "paid" || order.status === "paid") return;
-      if (current.isTest !== isTest || Math.round(Number(current.amount) * 100) !== amountCents ||
+      if (!currentInvoice || !order) throw new Error("purchase_not_found");
+      if (currentInvoice.status === "paid" || order.status === "paid") return;
+      if (currentInvoice.isTest !== isTest || Math.round(Number(currentInvoice.amount) * 100) !== amountCents ||
           Math.round(Number(order.amount) * 100) !== amountCents || order.invoiceId !== invoiceId) {
         throw new Error("purchase_mismatch");
       }
-      const access = accessSnap.exists ? (accessSnap.data() || {}) : {};
-      const blocks = Array.isArray(access.blocks) ? access.blocks.map(Number).filter(n => Number.isInteger(n) && n >= 8 && n <= 17) : [];
-      const next = Object.assign({}, access, {
+      const currentAccess = access || {};
+      const blocks = Array.isArray(currentAccess.blocks) ? currentAccess.blocks.map(Number).filter(n => Number.isInteger(n) && n >= 8 && n <= 17) : [];
+      const next = Object.assign({}, currentAccess, {
         blocks: Array.from(new Set(blocks.concat(Array.isArray(order.blocks) ? order.blocks.map(Number) : []))).sort((a,b) => a-b),
-        updatedAt: Date.now(),
-        lifetime: true,
-        sharedWithRoom: true
+        updatedAt: Date.now(), lifetime: true, sharedWithRoom: true
       });
       if (order.productId === "bundle") next.mainBundleActive = true;
       if (order.productId === "distance") next.distanceBundleActive = true;
-      await tx.set(roomRef.collection("purchaseAccess").doc("current"), next, { merge: true });
-      await tx.update(orderRef, { status: "paid", provider: "robokassa", paidAt: Date.now(), updatedAt: Date.now() });
-      await tx.update(invoiceRef, { status: "paid", paidAt: Date.now(), updatedAt: Date.now() });
+      await tx.putRecord("rooms/" + roomCode + "/purchaseAccess", "current", next);
+      await tx.putRecord("rooms/" + roomCode + "/purchaseOrders", orderId,
+        Object.assign({}, order, { status: "paid", provider: "robokassa", paidAt: Date.now(), updatedAt: Date.now() }));
+      await tx.putRecord("robokassaInvoices", invoiceId,
+        Object.assign({}, currentInvoice, { status: "paid", paidAt: Date.now(), updatedAt: Date.now() }));
     });
     return reply(200, "OK" + invoiceId);
   } catch (error) {
