@@ -13,7 +13,7 @@ function createFakeStore() {
     async getRecord(path, id) { calls.push(["get", path, id]); return records.get(path + "/" + id) || null; },
     async putRecord(path, id, data) { calls.push(["put", path, id, data]); records.set(path + "/" + id, data); return true; },
     async deleteRecord(path, id) { calls.push(["delete", path, id]); records.delete(path + "/" + id); return true; },
-    async listRecords(path, limit) { calls.push(["list", path, limit]); return []; },
+    async listRecords(path, limit) { calls.push(["list", path, limit]); const prefix = path + "/"; return Array.from(records.entries()).filter(([key]) => key.startsWith(prefix)).map(([key, data]) => ({ id: key.slice(prefix.length), data })).slice(0, limit); },
     async runTransaction(callback) {
       calls.push(["transaction"]);
       return callback({
