@@ -297,6 +297,22 @@ jobs:
           printf '%s\n' "$RESPONSE"
           exit 1
 
+      - name: Verify protected admin login endpoints
+        run: |
+          set -euo pipefail
+          BASE="https://bbah6qt4vvkh3h5nls27.containers.yandexcloud.net"
+          START="$(curl --fail --silent --show-error --request POST "$BASE/api/admin/login/start" --header "Content-Type: application/json" --data '{}')"
+          CHALLENGE="$(printf '%s' "$START" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True; print(d["challengeId"])')"
+          STATUS="$(curl --fail --silent --show-error "$BASE/api/admin/login/status?challengeId=$CHALLENGE")"
+          printf '%s' "$STATUS" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("ok") is True and d.get("status") == "pending"'
+          HTTP_CODE="$(curl --silent --show-error --output "$RUNNER_TEMP/admin-compare-unauthorized.json" --write-out "%{http_code}" --request POST "$BASE/api/admin/ydb-migration/compare")"
+          if [ "$HTTP_CODE" != "401" ]; then
+            echo "Protected admin compare endpoint returned unexpected HTTP $HTTP_CODE"
+            cat "$RUNNER_TEMP/admin-compare-unauthorized.json"
+            exit 1
+          fi
+          echo "Admin login challenge works; migration comparison correctly rejects unauthenticated requests."
+
       - name: Verify Telegram bridge and webhook
         run: |
           set -euo pipefail
