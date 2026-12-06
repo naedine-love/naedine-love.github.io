@@ -678,7 +678,20 @@ async function ensureRoomDataInYdb(roomCode) {
   const task = (async () => {
     const firestoreRoomRef = admin.firestore().collection("rooms").doc(roomCode);
     const firestoreRoom = await firestoreRoomRef.get();
-    if (!firestoreRoom.exists) return false;
+    if (!firestoreRoom.exists) {
+      // Rooms created after the YDB cutover already live in YDB and must not
+      // be treated as missing merely because no legacy Firestore document exists.
+      const ydbRoom = await ydbStore.getRecord("rooms", roomCode);
+      if (!ydbRoom) return false;
+      await ydbStore.putRecord(markerPath, markerId, {
+        status: "completed",
+        version: 1,
+        copiedDocuments: 1,
+        completedAt: Date.now(),
+        source: "ydb-native"
+      });
+      return true;
+    }
 
     // Firestore remains the source of truth for this one-time room backfill.
     // Re-running after a partial failure is safe because every write is an UPSERT.
@@ -741,7 +754,7 @@ app.post("/api/room/create", async (req, res) => {
 app.post("/api/room/join", async (req, res) => {
   const user = await firebaseUser(req, res);
   if (!user) return;
-  const roomCode = String(req.body && req.body.roomCode || "").trim().toUpperCase().replace(/\\s+/g, "");
+  const roomCode = String(req.body && req.body.roomCode || "").trim().toUpperCase().replace(/\s+/g, "");
   if (!/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(roomCode)) {
     return sendError(res, 400, "invalid_room", "Проверьте код комнаты.");
   }
