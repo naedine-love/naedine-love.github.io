@@ -2936,15 +2936,7 @@ el("suggestionForm").addEventListener("submit",function(e){
   if(message.length<5){status.textContent="Напишите чуть подробнее — хотя бы 5 символов.";return}
   if(message.length>1000){status.textContent="Сообщение слишком длинное. Максимум 1000 символов.";return}
   button.disabled=true;button.textContent="Отправляем…";status.textContent="";
-  authP.then(function(){
-    if(!db||!UID)throw new Error("nofirebase");
-    return db.collection("suggestions").add({
-      message:message,
-      category:category,
-      uid:UID,
-      createdAt:Date.now()
-    });
-  }).then(function(){
+  roomApi("/api/suggestions",{message:message,category:category}).then(function(){
     el("suggestionMessage").value="";
     status.textContent="Спасибо! Ваше пожелание отправлено 💗";
     button.textContent="Отправлено!";
