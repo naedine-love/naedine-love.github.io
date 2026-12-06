@@ -1307,7 +1307,7 @@ app.post("/api/room/answers", async (req, res) => {
     if (!mineDone.exists || !partnerDone.exists) return sendError(res, 403, "answers_locked", "Ответы откроются, когда оба участника завершат блок.");
     const answer = await ctx.roomRef.collection("answers").doc(block + "_" + ctx.partnerUid).get();
     if (!answer.exists) return sendError(res, 404, "answers_not_found", "Ответы партнёра пока не найдены.");
-    return res.json({ ok: true, answers: (answer.data() || {}).a || {}, name: (mineDone.data() || {}).name || "" });
+    return res.json({ ok: true, answers: (answer.data() || {}).a || {}, name: (partnerDone.data() || {}).name || "" });
   } catch (error) {
     console.error("Room answers read failed:", error.message);
     return sendError(res, 503, "room_answers_failed", "Не удалось получить ответы партнёра.");
