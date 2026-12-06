@@ -234,9 +234,8 @@ app.get("/api/admin/stats", adminAuthorized, async (req, res) => {
   const todayStart = new Date(); todayStart.setUTCHours(0, 0, 0, 0);
   const cutoff = windowKey === "today" ? todayStart.getTime() : windowKey === "7d" ? now - 7 * 24 * 60 * 60 * 1000 : 0;
   try {
-    const db = admin.firestore();
-    const roomSnap = await db.collection("rooms").get();
-    const rooms = roomSnap.docs;
+    // Admin analytics now reads the migrated YDB records, not Firestore.
+    const rooms = await ydbStore.listRecords("rooms", 1000);
     const uniqueParticipants = new Set();
     const blockUsers = Array.from({ length: 7 }, () => new Set());
     const blockRooms = Array.from({ length: 7 }, () => new Set());
@@ -249,21 +248,22 @@ app.get("/api/admin/stats", adminAuthorized, async (req, res) => {
     const dayKey = ms => new Date(ms).toISOString().slice(0, 10);
     const todayKey = dayKey(todayStart.getTime());
     for (const roomDoc of rooms) {
-      const room = roomDoc.data() || {};
+      const room = roomDoc.data || {};
+      const roomId = roomDoc.id;
       const members = Array.isArray(room.members) ? room.members : [];
       members.forEach(uid => uniqueParticipants.add(String(uid)));
       if (Number(room.created || 0) >= cutoff) roomsCreatedInWindow++;
-      const doneSnap = await roomDoc.ref.collection("done").get();
+      const doneRecords = await ydbStore.listRecords("rooms/" + roomId + "/done", 1000);
       const perMember = new Map();
-      for (const doneDoc of doneSnap.docs) {
-        const d = doneDoc.data() || {};
+      for (const doneDoc of doneRecords) {
+        const d = doneDoc.data || {};
         const block = Number(d.block);
         const uid = String(d.uid || "");
         const ts = Number(d.ts || 0);
         if (!uid || block < 1 || block > 7) continue;
         completedBlockEvents++;
-        blockUsers[block - 1].add(roomDoc.id + ":" + uid);
-        blockRooms[block - 1].add(roomDoc.id);
+        blockUsers[block - 1].add(roomId + ":" + uid);
+        blockRooms[block - 1].add(roomId);
         const set = perMember.get(uid) || new Set(); set.add(block); perMember.set(uid, set);
         if (ts >= todayStart.getTime()) completedToday++;
         if (ts >= now - 7 * 24 * 60 * 60 * 1000) completed7d++;
@@ -274,16 +274,20 @@ app.get("/api/admin/stats", adminAuthorized, async (req, res) => {
       }
       if (members.length === 2 && members.every(uid => (perMember.get(String(uid)) || new Set()).size === 7)) fullyCompletedRooms++;
     }
-    const entSnap = await db.collectionGroup("entitlements").get();
     const activeTelegramUsers = new Set();
     let telegramChecksToday = 0, telegramChecks7d = 0;
-    for (const doc of entSnap.docs) {
-      const entitlement = doc.data() || {};
-      if (entitlement.active !== true) continue;
-      const uid = doc.ref.parent.parent && doc.ref.parent.parent.id;
+    const entitlementKeys = (await ydbStore.listAllRecordKeys())
+      .filter(item => item.collectionPath.endsWith("/entitlements") && item.documentId === "telegram");
+    for (const key of entitlementKeys) {
+      const entitlement = await ydbStore.getRecord(key.collectionPath, key.documentId);
+      if (!entitlement || entitlement.active !== true) continue;
+      const uid = key.collectionPath.split("/")[1] || "";
       if (uid) activeTelegramUsers.add(uid);
       const checkedAt = entitlement.checkedAt;
-      const ms = checkedAt && typeof checkedAt.toMillis === "function" ? checkedAt.toMillis() : 0;
+      const ms = checkedAt && typeof checkedAt.toMillis === "function" ? checkedAt.toMillis()
+        : checkedAt && typeof checkedAt.seconds === "number" ? checkedAt.seconds * 1000
+        : typeof checkedAt === "number" ? checkedAt
+        : typeof checkedAt === "string" ? Date.parse(checkedAt) || 0 : 0;
       if (ms >= todayStart.getTime()) telegramChecksToday++;
       if (ms >= now - 7 * 24 * 60 * 60 * 1000) telegramChecks7d++;
     }
