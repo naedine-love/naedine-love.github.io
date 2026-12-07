@@ -21,7 +21,7 @@ app.use((req, res, next) => {
   if (!origin || origin === "https://naedine-love.github.io") {
     res.setHeader("Access-Control-Allow-Origin", origin || "https://naedine-love.github.io");
     res.setHeader("Vary", "Origin");
-    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Naedine-Admin-Token");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Firebase-ID-Token, X-Naedine-Admin-Token");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
     res.setHeader("Access-Control-Expose-Headers", "X-Request-Id");
   }
@@ -82,7 +82,7 @@ function requireConfig(res) {
 async function firebaseUser(req, res, options = {}) {
   const requestId = String(options.requestId || "");
   const extra = requestId ? { request_id: requestId } : undefined;
-  const match = String(req.get("authorization") || "").match(/^Bearer (.+)$/i);
+  const match = String(req.get("x-firebase-id-token") || req.get("authorization") || "").match(/^(?:Bearer )?(.+)$/i);
   if (!match) {
     if (requestId) console.warn(JSON.stringify({ event: "room_create_firebase_auth_failed", request_id: requestId, error_code: "auth_required" }));
     sendError(res, 401, "auth_required", "Не удалось определить сессию игры.", extra);
