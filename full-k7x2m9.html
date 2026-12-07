@@ -1890,6 +1890,8 @@ function withTimeout(p,ms,tag){return Promise.race([p,new Promise(function(_,rej
 function errText(e){var c=(e&&e.code)||(e&&e.message)||"";
   if(c==="nofirebase")return "Нужен интернет и обычный браузер: игра вдвоём сейчас недоступна.";
   if(c==="auth-timeout")return "Нет ответа от Firebase. Проверьте интернет и включён ли анонимный вход.";
+  if(c==="room_api_network_error")return "Не удалось связаться с сервером комнат. Проверьте интернет и попробуйте ещё раз.";
+  if(c==="room_api_invalid_response")return "Сервер комнат вернул некорректный ответ. Попробуйте ещё раз.";
   if(c==="firestore-timeout"||c==="room-state-timeout"||c==="room-create-timeout"||c==="room-join-timeout")return "Сервер комнаты не ответил вовремя. Проверьте интернет и попробуйте ещё раз.";
   if(c==="auth/operation-not-supported-in-this-environment"||location.protocol==="file:")return "Игра вдвоём работает только когда страница открыта по ссылке (https://…), а не как файл.";
   if(c==="permission-denied")return "Firebase запретил действие. Проверьте правила Firestore (Rules) и код комнаты.";
@@ -2103,7 +2105,12 @@ el("rcreate").onclick=async function(){
     await withTimeout(authP,12000,"auth-timeout");
     var created=await withTimeout(roomApi("/api/room/create",{}),20000,"room-create-timeout");
     enterRoom(created.roomCode,created.members);showRoomCode(created.roomCode);roomMsg("");
-  }catch(e){roomMsg(errText(e))}finally{hideRoomLoading()}
+  }catch(e){
+    var message=errText(e);
+    if(e&&e.requestId)message+=" Код обращения: "+e.requestId;
+    if(e&&e.status)message+=" (HTTP "+e.status+")";
+    roomMsg(message);
+  }finally{hideRoomLoading()}
 };
 
 async function joinRoomByCode(rawCode){
@@ -2496,10 +2503,34 @@ function roomApi(path,payload){
     return firebase.auth().currentUser.getIdToken();
   }).then(function(token){
     return fetch(ROOM_API_URL+path,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload||{})});
-  }).then(function(response){return response.json().then(function(data){
-    if(!response.ok){var error=new Error(data.message||data.code||"room_api_failed");error.code=data.code||"room_api_failed";throw error}
-    return data;
-  })});
+  }).then(function(response){
+    return response.text().then(function(raw){
+      var data=null;
+      try{data=raw?JSON.parse(raw):null}catch(parseError){}
+      var requestId=(data&&data.request_id)||response.headers.get("X-Request-Id")||"";
+      if(!response.ok){
+        var error=new Error((data&&(data.message||data.code))||"room_api_failed");
+        error.code=(data&&data.code)||"room_api_failed";
+        error.requestId=requestId;
+        error.status=response.status;
+        throw error;
+      }
+      if(!data||typeof data!=="object"){
+        var invalid=new Error("room_api_invalid_response");
+        invalid.code="room_api_invalid_response";
+        invalid.requestId=requestId;
+        invalid.status=response.status;
+        throw invalid;
+      }
+      return data;
+    });
+  }).catch(function(error){
+    if(error&&!error.code){
+      error.code="room_api_network_error";
+      error.requestId=error.requestId||"";
+    }
+    throw error;
+  });
 }
 function coupleApi(path,payload){
   return authP.then(function(){

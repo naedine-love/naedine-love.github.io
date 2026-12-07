@@ -1,0 +1,43 @@
+name: Room creation diagnostics checks
+
+on:
+  pull_request:
+    branches: ["yandex-cloud-migration"]
+    paths:
+      - "server.js"
+      - "ydb-store.js"
+      - "telegram-id.js"
+      - "room-store.js"
+      - "full-k7x2m9.html"
+      - "test/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/room-create-pr-check.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: room-create-pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install
+      - name: Validate JavaScript syntax
+        run: |
+          node --check server.js
+          node --check ydb-store.js
+          node --check telegram-id.js
+          node --check room-store.js
+      - name: Run test suite
+        run: npm test
