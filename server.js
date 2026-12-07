@@ -596,10 +596,19 @@ app.post("/api/telegram/start", async (req, res) => {
   const deviceKey = String(req.body && req.body.deviceKey || "");
   const deviceKeyHash = /^[a-f0-9]{64}$/i.test(deviceKey) ? sha256(deviceKey) : null;
   const expiresAt = Date.now() + SESSION_TTL_MS;
-  await ydbStore.putRecord("telegramLoginSessions", nonce, {
-    uid: user.uid, deviceKeyHash, status: "pending", createdAt: Date.now(), expiresAt
-  });
-  return res.json({ ok: true, sessionId: nonce, botUrl: "https://t.me/NaedineAccessBot?start=" + nonce });
+  try {
+    await ydbStore.putRecord("telegramLoginSessions", nonce, {
+      uid: user.uid, deviceKeyHash, status: "pending", createdAt: Date.now(), expiresAt
+    });
+    return res.json({ ok: true, sessionId: nonce, botUrl: "https://t.me/NaedineAccessBot?start=" + nonce });
+  } catch (error) {
+    console.error("Telegram session creation failed:", JSON.stringify({
+      ...ydbStore.describeError(error),
+      uidPresent: !!user.uid,
+      deviceKeyPresent: !!deviceKeyHash
+    }));
+    return sendError(res, 503, "telegram_session_create_failed", "Не удалось создать сессию проверки. Сервер временно недоступен.");
+  }
 });
 
 /* Сайт опрашивает только свою сессию. В ответе вопросы отдаются лишь после проверки ботом. */
