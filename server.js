@@ -932,7 +932,8 @@ app.post("/api/room/create", async (req, res) => {
     const diagnostic = typeof ydbStore.describeError === "function"
       ? ydbStore.describeError(error)
       : { errors: [{ name: String(error && error.name || "Error"), message: String(error && error.message || "").slice(0, 500), code: String(error && error.code || ""), stage: String(error && error.stage || "") }] };
-    const firstError = diagnostic.errors && diagnostic.errors[0] || {};
+    const errorChain = Array.isArray(diagnostic.errors) ? diagnostic.errors : [];
+    const firstError = errorChain.find(item => item && item.stage) || errorChain[0] || {};
     logRoomCreate("room_create_error", {
       request_id: requestId,
       duration_ms: Date.now() - startedAt,
