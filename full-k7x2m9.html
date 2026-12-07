@@ -2109,6 +2109,7 @@ el("rcreate").onclick=async function(){
     var message=errText(e);
     if(e&&e.requestId)message+=" Код обращения: "+e.requestId;
     if(e&&e.status)message+=" (HTTP "+e.status+")";
+    if(e&&e.responseBody)message+=" Ответ сервера: "+e.responseBody;
     roomMsg(message);
   }finally{hideRoomLoading()}
 };
@@ -2513,6 +2514,8 @@ function roomApi(path,payload){
         error.code=(data&&data.code)||"room_api_failed";
         error.requestId=requestId;
         error.status=response.status;
+        error.responseBody=String(raw||"").replace(/\s+/g," ").slice(0,240);
+        error.responseType=response.headers.get("content-type")||"";
         throw error;
       }
       if(!data||typeof data!=="object"){
