@@ -68,8 +68,8 @@ function adminAuthorized(req, res, next) {
   }).catch(() => sendError(res, 503, "admin_auth_unavailable", "Не удалось проверить доступ администратора."));
 }
 
-function sendError(res, status, code, message) {
-  return res.status(status).json({ ok: false, code, message });
+function sendError(res, status, code, message, extra) {
+  return res.status(status).json(Object.assign({ ok: false, code, message }, extra || {}));
 }
 function requireConfig(res) {
   if (!firebaseReady || !questions) {
@@ -78,15 +78,24 @@ function requireConfig(res) {
   }
   return true;
 }
-async function firebaseUser(req, res) {
+async function firebaseUser(req, res, options = {}) {
+  const requestId = String(options.requestId || "");
+  const extra = requestId ? { request_id: requestId } : undefined;
   const match = String(req.get("authorization") || "").match(/^Bearer (.+)$/i);
   if (!match) {
-    sendError(res, 401, "auth_required", "Не удалось определить сессию игры.");
+    if (requestId) console.warn(JSON.stringify({ event: "room_create_firebase_auth_failed", request_id: requestId, error_code: "auth_required" }));
+    sendError(res, 401, "auth_required", "Не удалось определить сессию игры.", extra);
     return null;
   }
   try { return await admin.auth().verifyIdToken(match[1]); }
-  catch {
-    sendError(res, 401, "invalid_firebase_token", "Сессия игры устарела. Обновите страницу.");
+  catch (error) {
+    if (requestId) console.warn(JSON.stringify({
+      event: "room_create_firebase_auth_failed",
+      request_id: requestId,
+      error_name: String(error && error.name || "Error").slice(0, 100),
+      error_code: String(error && error.code || "invalid_firebase_token").slice(0, 120)
+    }));
+    sendError(res, 401, "invalid_firebase_token", "Сессия игры устарела. Обновите страницу.", extra);
     return null;
   }
 }
@@ -866,27 +875,82 @@ function generateRoomCode() {
   }
   return value;
 }
+function logRoomCreate(event, fields, isError) {
+  const record = Object.assign({ event, timestamp: new Date().toISOString() }, fields || {});
+  const line = JSON.stringify(record);
+  if (isError) console.error(line);
+  else console.info(line);
+}
+
 app.post("/api/room/create", async (req, res) => {
-  const user = await firebaseUser(req, res);
-  if (!user) return;
-  if (!ydbStore.isConfigured()) return sendError(res, 503, "ydb_not_configured", "Хранилище комнаты временно недоступно.");
+  const requestId = crypto.randomUUID();
+  const startedAt = Date.now();
+  res.setHeader("X-Request-Id", requestId);
+  logRoomCreate("room_create_start", { request_id: requestId, method: req.method, path: req.path });
+
   try {
+    const user = await firebaseUser(req, res, { requestId });
+    if (!user) {
+      logRoomCreate("room_create_auth_rejected", { request_id: requestId, http_status: res.statusCode });
+      return;
+    }
+    logRoomCreate("room_create_auth_ok", { request_id: requestId });
+
+    if (!ydbStore.isConfigured()) {
+      logRoomCreate("room_create_not_configured", { request_id: requestId }, true);
+      return sendError(res, 503, "ydb_not_configured", "Хранилище комнаты временно недоступно.", { request_id: requestId });
+    }
+
     let roomCode = "";
     let created = false;
     for (let attempt = 0; attempt < 8 && !created; attempt += 1) {
       roomCode = generateRoomCode();
+      logRoomCreate("room_create_ydb_transaction_start", { request_id: requestId, attempt: attempt + 1 });
+      const operationStartedAt = Date.now();
       await ydbStore.runTransaction(async tx => {
         const existing = await tx.getRecord("rooms", roomCode);
         if (existing) return;
         await tx.putRecord("rooms", roomCode, { members: [user.uid], created: Date.now() });
         created = true;
       });
+      logRoomCreate("room_create_ydb_transaction_ok", {
+        request_id: requestId,
+        attempt: attempt + 1,
+        duration_ms: Date.now() - operationStartedAt
+      });
     }
-    if (!created) return sendError(res, 503, "room_code_unavailable", "Не удалось создать код комнаты. Попробуйте ещё раз.");
-    return res.json({ ok: true, roomCode, members: [user.uid] });
+
+    if (!created) {
+      logRoomCreate("room_create_code_unavailable", { request_id: requestId }, true);
+      return sendError(res, 503, "room_code_unavailable", "Не удалось создать код комнаты. Попробуйте ещё раз.", { request_id: requestId });
+    }
+
+    logRoomCreate("room_create_success", { request_id: requestId, duration_ms: Date.now() - startedAt });
+    return res.json({ ok: true, roomCode, members: [user.uid], request_id: requestId });
   } catch (error) {
-    console.error("YDB room creation failed:", error.message);
-    return sendError(res, 503, "room_create_failed", "Не удалось создать комнату. Попробуйте ещё раз.");
+    const diagnostic = typeof ydbStore.describeError === "function"
+      ? ydbStore.describeError(error)
+      : { errors: [{ name: String(error && error.name || "Error"), message: String(error && error.message || "").slice(0, 500), code: String(error && error.code || ""), stage: String(error && error.stage || "") }] };
+    const firstError = diagnostic.errors && diagnostic.errors[0] || {};
+    logRoomCreate("room_create_error", {
+      request_id: requestId,
+      duration_ms: Date.now() - startedAt,
+      http_status: 503,
+      error: diagnostic
+    }, true);
+    return res.status(503).json({
+      ok: false,
+      code: "room_create_failed",
+      message: "Не удалось создать комнату. Попробуйте ещё раз.",
+      request_id: requestId,
+      stage: String(firstError.stage || "")
+    });
+  } finally {
+    logRoomCreate("room_create_end", {
+      request_id: requestId,
+      http_status: res.statusCode,
+      duration_ms: Date.now() - startedAt
+    });
   }
 });
 app.post("/api/room/join", async (req, res) => {
