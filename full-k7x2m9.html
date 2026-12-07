@@ -1832,9 +1832,15 @@ function startTelegramBotFlow(){
     button.textContent="Ожидаем подтверждение…";
     pollTelegramStatus(data.sessionId,0);
   }).catch(function(error){
-    if(popup)popup.close();
-    note.textContent=error.code==="server_not_configured"?"Сервер проверки ещё не настроен. Попробуйте позже.":"Не удалось открыть проверку. Проверьте интернет и попробуйте ещё раз.";
+    if(popup){try{popup.close()}catch(e){}}
+    var code=String(error&&error.code||"network_error");
+    var message=String(error&&error.message||"Неизвестная ошибка");
+    if(message.length>180)message=message.slice(0,180);
+    note.textContent=code==="server_not_configured"
+      ?"Сервер проверки ещё не настроен. Попробуйте позже."
+      :"Не удалось запустить проверку ("+code+"). "+message;
     button.disabled=false;button.textContent="♡ Подписаться на Telegram";
+    console.error("Naedine Telegram start failed:",code,message);
   });
 }
 function pollTelegramStatus(sessionId,attempt){
