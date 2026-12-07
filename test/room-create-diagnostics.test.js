@@ -20,6 +20,7 @@ test("room creation emits a request id and structured lifecycle diagnostics", ()
   assert.match(server, /room_create_end/);
   assert.match(server, /ydbStore\.describeError\(error\)/);
   assert.match(server, /request_id: requestId/);
+  assert.match(server, /Access-Control-Expose-Headers", "X-Request-Id"/);
 });
 
 test("room API client preserves server code, HTTP status, and request id", () => {
