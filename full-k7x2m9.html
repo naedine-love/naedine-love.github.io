@@ -1758,7 +1758,6 @@ function applyPaidAccess(data){
   if(blk>=8&&blk<=17&&list.some(function(item){return item.locked}))build();
 }
 function refreshPaidAccess(){
-  return Promise.resolve(null);
   if(!ROOM||MODE!=="room")return Promise.resolve(null);
   return coupleApi("/api/purchase/access",{roomCode:ROOM.id}).then(function(data){applyPaidAccess(data);return data}).catch(function(error){
     console.warn("Paid access check failed:",error&&error.code||error);
@@ -1766,7 +1765,6 @@ function refreshPaidAccess(){
   });
 }
 function openPurchaseModal(){
-  return;
   var modal=el("purchaseModal");if(!modal)return;
   var distance=blk===16||blk===17;
   if(el("purchaseMainOffer"))el("purchaseMainOffer").hidden=distance;
@@ -1779,7 +1777,6 @@ function openPurchaseModal(){
   modal.classList.add("show");modal.setAttribute("aria-hidden","false");
 }
 function startPurchase(productId,block){
-  return;
   if(!ROOM||MODE!=="room"){if(el("purchaseNote"))el("purchaseNote").textContent="Сначала откройте вашу общую комнату.";return}
   var buttons=["purchaseSingleCard","purchaseBundleCard","purchaseDistanceCard","purchaseDistanceMainCard"].map(el).filter(Boolean);
   buttons.forEach(function(button){button.disabled=true});
@@ -1790,7 +1787,7 @@ function startPurchase(productId,block){
     if(!data.checkoutUrl)throw new Error("checkout_url_missing");
     window.location.href=data.checkoutUrl;
   }).catch(function(error){
-    if(el("purchaseNote"))el("purchaseNote").textContent=error.code==="robokassa_not_configured"?"Оплата ещё настраивается на сервере. Списаний не было.":"Не удалось подготовить оплату. Попробуйте ещё раз.";
+    if(el("purchaseNote"))el("purchaseNote").textContent=error.code==="robokassa_not_configured"?"Оплата ещё настраивается на сервере. Списаний не было.":error.code==="payments_disabled"?"Оплата временно отключена до завершения настройки. Списаний не было.":"Не удалось подготовить оплату. Попробуйте ещё раз.";
     buttons.forEach(function(button){button.disabled=false});
   });
 }
@@ -2344,7 +2341,7 @@ function updateOverview(){
 function chips(){
   var w=el("chips");w.innerHTML="";updateOverview();
   var meta={"1":["🧩","Узнаём друг друга ближе","Характер, детство и мечты"],"2":["☕","Вкусы и любимое","Еда, музыка и хобби"],"3":["🏠","Наш общий быт","Дом, дела и бюджет"],"4":["✈️","Впечатления и планы","Поездки, свидания и цели"],"5":["🗣️","Учимся понимать друг друга","Ссоры, обиды и примирение"],"6":["❤️","Нежность и близость","Объятия, забота и внимание"],"7":["💋","Интимная жизнь (18+)","Желания, комфорт и границы"],"8":["🤝","Ожидания от отношений","Роли, правила и ожидания"],"9":["🚪","Границы и личное пространство","Личное время и границы"],"10":["👥","Семья, друзья и окружение","Родные, друзья и гости"],"11":["💰","Деньги и будущее","Бюджет, траты и накопления"],"12":["🛡️","Поддержка и кризисы","Стресс, болезни и выгорание"],"13":["⚖️","Доверие, ревность и безопасность","Ревность, доверие и измены"],"14":["🎁","Благодарность и традиции","Ритуалы, свидания и романтика"],"15":["🔥","За закрытой дверью (18+)","Позы, слова и фантазии"],"16":["🌍","На расстоянии","Тоска, созвоны и приезды"],"17":["💌","Сквозь стены","Звонки, письма и ожидание"],"18":["✓","Наши договорённости","Собираем важное в одно место"],"19":["≋","История наших ответов","Всё, чем вы поделились"]};
-  Array.from({length:7},function(_,i){return i+1}).concat([18,19]).forEach(function(n){
+  Array.from({length:17},function(_,i){return i+1}).concat([18,19]).forEach(function(n){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
     if(n===16){var section=document.createElement("div");section.className="distance-collection-heading";section.innerHTML='<span class="distance-mark">✈️</span><span><b>Отдельная коллекция · На расстоянии</b><small>Два особенных этапа для пар, которые не всегда рядом</small></span><span class="distance-price">149 ₽</span>';w.appendChild(section)}
     var lockedTelegram=!FULL&&n>=3&&n<=7,lockedPaid=n>=8&&n<=17&&PAID_BLOCKS.indexOf(n)<0;
@@ -2550,6 +2547,7 @@ function startCoupleSync(){
   if(coupleSyncTimer){clearInterval(coupleSyncTimer);coupleSyncTimer=null}
   COUPLE_STATE=null;couplePanelOpen="";renderCoupleFeatures();
   syncCoupleData(false);
+  refreshPaidAccess();
   coupleSyncTimer=setInterval(function(){syncCoupleData(true);refreshPaidAccess()},45000);
 }
 function syncCoupleData(announce){
