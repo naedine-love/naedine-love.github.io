@@ -1809,7 +1809,7 @@ function deviceAccessKey(){
 function telegramApi(path,telegramData){
   return authP.then(function(){
     if(!firebase||!firebase.auth().currentUser)throw new Error("auth_required");
-    return firebase.auth().currentUser.getIdToken(true);
+    return firebase.auth().currentUser.getIdToken();
   }).then(function(token){
     var payload=Object.assign({},telegramData||{},{deviceKey:deviceAccessKey()});
     var apiBase=path==="/api/telegram/access"?ROOM_API_URL:ACCESS_API_URL;
@@ -1829,17 +1829,33 @@ function telegramApi(path,telegramData){
 }
 var telegramPollTimer=null;
 function startTelegramBotFlow(){
-  var button=el("paywallUnlock"),note=el("paywallNote");
-  button.disabled=true;button.textContent="Готовим переход…";
-  note.textContent="Подготавливаем ссылку на бота. После открытия Telegram нажмите «Запустить», затем «Я подписался».";
-  /* Do not open an empty popup: on Android Chrome it can remain as a white tab
-     and hide the room. Show a direct, user-activated Telegram link instead. */
-  telegramApi("/api/telegram/start",{}).then(function(data){
+  var button=el("paywallUnlock"),note=el("paywallNote"),telegramWindow=null;
+  button.disabled=true;button.textContent="Открываем Telegram…";
+  note.textContent="Готовим безопасный переход к боту. Комната останется открытой.";
+  /* Open a visibly branded handoff page synchronously from the tap. */
+  try{
+    telegramWindow=window.open("about:blank","naedineTelegramHandoff");
+    if(telegramWindow&&telegramWindow.document){
+      telegramWindow.document.open();
+      telegramWindow.document.write('<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Наедине · Telegram</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#fbf4f6;color:#74576a;font:16px system-ui;text-align:center"><main style="padding:28px"><div style="font-size:38px;margin-bottom:12px">♡</div><b>Наедине</b><p>Подготавливаем переход в Telegram…</p><small>Пожалуйста, подождите пару секунд</small></main></body></html>');
+      telegramWindow.document.close();
+    }
+  }catch(openError){telegramWindow=null;}
+  telegramApi("/api/telegram/start",{roomCode:ROOM&&ROOM.id||""}).then(function(data){
     if(!data||!data.botUrl||!data.sessionId)throw new Error("telegram_start_response_incomplete");
-    note.innerHTML='Нажмите <a href="'+data.botUrl+'" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline">«Открыть бота @NaedineAccessBot»</a>. В Telegram нажмите «Запустить», затем «Я подписался». Вернитесь сюда — проверка продолжится автоматически.';
+    var opened=false;
+    if(telegramWindow&&!telegramWindow.closed){
+      try{telegramWindow.location.replace(data.botUrl);opened=true;}catch(navigationError){}
+    }
+    if(opened){
+      note.textContent="Telegram открыт. Нажмите «Запустить», подпишитесь на канал и нажмите «Я подписался» в боте. После проверки вернитесь в комнату.";
+    }else{
+      note.innerHTML='Автоматически открыть Telegram не удалось. <a href="'+data.botUrl+'" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline">Открыть бота @NaedineAccessBot</a>. После «Запустить» нажмите «Я подписался».';
+    }
     button.textContent="Ожидаем подтверждение…";
     pollTelegramStatus(data.sessionId,0);
   }).catch(function(error){
+    if(telegramWindow&&!telegramWindow.closed){try{telegramWindow.close();}catch(closeError){}}
     var code=String(error&&error.code||"network_error");
     var message=String(error&&error.message||"Неизвестная ошибка");
     if(message.length>180)message=message.slice(0,180);
@@ -1866,7 +1882,7 @@ function pollTelegramStatus(sessionId,attempt){
       }
       return;
     }
-    telegramPollTimer=setTimeout(function(){pollTelegramStatus(sessionId,attempt+1)},2000);
+    telegramPollTimer=setTimeout(function(){pollTelegramStatus(sessionId,attempt+1)},4000);
   }).catch(function(error){
     var note=el("paywallNote");
     note.textContent=error.code==="not_subscribed"?"Пока не вижу подписку. Вернитесь в бота, подпишитесь на канал и нажмите «Я подписался».":"Проверка не завершилась. Нажмите кнопку и попробуйте ещё раз.";
@@ -3244,8 +3260,7 @@ answerGuess=async function(choice,button){
   var style=document.createElement("style");
   style.textContent="#game #roomShareAgain,#game #roomRefresh{box-sizing:border-box;min-height:40px;padding:9px 13px;border:1px solid #E8CAD6;border-radius:15px;background:linear-gradient(145deg,#FFF9FB,#F5E3EB);color:#785568;font:700 .76rem/1.2 Manrope,system-ui,sans-serif;box-shadow:0 4px 11px rgba(145,83,111,.10);text-decoration:none!important}#game #roomShareAgain{background:linear-gradient(135deg,#E7B8CB,#D9A1B8);color:#fff;border-color:#D19AB0}#game #roomRefresh{background:linear-gradient(145deg,#F1F7F1,#E5F0E8);color:#4E705E;border-color:#D4E5D8}#game #roomShareAgain:before{content:'♡ ';font-size:1rem}#game #roomRefresh:before{content:'↻ ';font-size:1rem}#couplePanel.local-truth-panel{display:block!important}";
   document.head.appendChild(style);
-  var joinBase=window.joinRoomByCode;
-  if(typeof joinBase==="function"){window.joinRoomByCode=async function(code){var joined=await joinBase.apply(this,arguments);if(joined){try{await restoreTelegramAccess()}catch(e){}}return joined;};}
+  // enterRoom already performs one live access check; do not duplicate it.
 })();
 </script>
 
@@ -3259,13 +3274,25 @@ answerGuess=async function(choice,button){
     fresh.disabled=true;fresh.textContent="↻ Обновляем…";
     try{
       await withTimeout(authP,12000,"auth-timeout");
-      // Reuse the same verified join flow as an invitation: it confirms the
-      // current Firebase UID is still a member before restoring the room UI.
-      var joined=await withTimeout(joinRoomByCode(code),25000,"room-refresh-timeout");
-      if(!joined)return;
+      var state=await withTimeout(roomApi("/api/room/state",{roomCode:code}),15000,"room-refresh-timeout");
+      if(!Array.isArray(state.members)||state.members.indexOf(UID)<0)throw new Error("not_room_member");
+      ROOM.members=state.members;
+      PRES={};(state.presence||[]).forEach(function(d){if(d&&d.uid)PRES[d.uid]=d});
+      PRG={};(state.progress||[]).forEach(function(d){
+        if(!d||d.block<1||d.block>17)return;
+        var o=PRG[d.block]||(PRG[d.block]={me:0,partner:0});
+        if(d.uid===UID)o.me=Number(d.count)||0;else o.partner=Number(d.count)||0;
+      });
+      DN={};(state.done||[]).forEach(function(d){
+        if(!d||d.block<1||d.block>17)return;
+        var o=DN[d.block]||(DN[d.block]={me:false,partner:false,pname:""});
+        if(d.uid===UID)o.me=true;else{o.partner=true;o.pname=d.name||""}
+      });
+      afterSync();
+      restoreTelegramAccess();
       showBlockRoom();
       window.scrollTo({top:0,behavior:"instant"});
-      roomMsg("Комната обновлена 💗");
+      roomMsg("Данные комнаты обновлены 💗");
     }catch(e){
       console.error("Room refresh failed",{room:code,code:e&&e.code,message:e&&e.message});
       roomMsg(e&&e.message==="room-refresh-timeout"?"Комната долго отвечает. Проверьте интернет и попробуйте ещё раз.":(errText(e)||"Не удалось обновить комнату."));
@@ -3305,14 +3332,7 @@ answerGuess=async function(choice,button){
       try{prompt("Скопируйте приглашение",message)}catch(ignore){}
     });
   }
-  // Recheck partner subscription after room membership has settled on Firestore.
-  var originalEnter=enterRoom;
-  enterRoom=function(code){
-    originalEnter.apply(this,arguments);
-    [700,1800,3500].forEach(function(delay){
-      setTimeout(function(){if(ROOM&&ROOM.id===code&&MODE==="room")restoreTelegramAccess()},delay);
-    });
-  };
+  // enterRoom already performs one live access check; repeated delayed checks caused unnecessary backend load.
 })();
 </script>
 
