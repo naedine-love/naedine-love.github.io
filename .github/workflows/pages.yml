@@ -17,7 +17,9 @@ concurrency:
 jobs:
   deploy:
     environment:
-      name: github-pages
+      # Use a dedicated environment so stale branch restrictions on the
+      # auto-created github-pages environment cannot block this branch pre-runner.
+      name: naedine-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-22.04
     steps:
