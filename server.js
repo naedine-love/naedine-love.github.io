@@ -53,7 +53,7 @@ const TELEGRAM_BRIDGE_SECRET = process.env.TELEGRAM_BRIDGE_SECRET || "";
 const WEBHOOK_KEY = crypto.createHash("sha256").update("naedine-webhook:" + BOT_TOKEN).digest("hex");
 const BACKEND_PUBLIC_URL = String(process.env.BACKEND_PUBLIC_URL || "").replace(/\/+$/, "");
 const WEBHOOK_URL = BACKEND_PUBLIC_URL ? BACKEND_PUBLIC_URL + "/telegram/webhook/" + WEBHOOK_KEY : "";
-const SESSION_TTL_MS = 10 * 60 * 1000;
+const SESSION_TTL_MS = 30 * 60 * 1000;
 const ADMIN_IDS = new Set(String(process.env.ADMIN_TELEGRAM_IDS || "").split(",").map(x => x.trim()).filter(x => /^\d+$/.test(x)));
 const ADMIN_CHALLENGE_TTL_MS = 10 * 60 * 1000;
 const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -185,12 +185,21 @@ app.post("/internal/telegram/session/get", async (req, res) => {
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(sessionId)) return sendError(res, 400, "invalid_session", "Ссылка проверки недействительна.");
   try {
     const session = await ydbStore.getRecord("telegramLoginSessions", sessionId);
-    if (!session || session.status !== "pending") return sendError(res, 404, "session_not_found", "Сессия проверки не найдена.");
+    if (!session) return sendError(res, 404, "session_not_found", "Сессия проверки не найдена.");
     if (Number(session.expiresAt) < Date.now()) {
       await ydbStore.deleteRecord("telegramLoginSessions", sessionId).catch(() => {});
       return sendError(res, 410, "session_expired", "Время проверки истекло.");
     }
-    return res.json({ ok: true, session: { uid: String(session.uid || ""), deviceKeyHash: String(session.deviceKeyHash || ""), expiresAt: Number(session.expiresAt) } });
+    if (!["pending", "verified"].includes(String(session.status || ""))) {
+      return sendError(res, 409, "session_not_pending", "Сессия проверки уже завершена.");
+    }
+    return res.json({ ok: true, session: {
+      uid: String(session.uid || ""),
+      deviceKeyHash: String(session.deviceKeyHash || ""),
+      expiresAt: Number(session.expiresAt),
+      status: String(session.status),
+      telegramId: String(session.telegramId || "")
+    } });
   } catch (error) {
     console.error("Telegram session lookup failed:", error.message);
     return sendError(res, 503, "session_lookup_failed", "Не удалось проверить ссылку.");
