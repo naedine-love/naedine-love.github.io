@@ -1814,8 +1814,16 @@ function telegramApi(path,telegramData){
     var payload=Object.assign({},telegramData||{},{deviceKey:deviceAccessKey()});
     var apiBase=path==="/api/telegram/access"?ROOM_API_URL:ACCESS_API_URL;
     var headers={"Content-Type":"application/json"};if(path==="/api/telegram/access"){headers["X-Firebase-ID-Token"]=token}else{headers.Authorization="Bearer "+token}return fetch(apiBase+path,{method:"POST",headers:headers,body:JSON.stringify(payload)});
-  }).then(function(response){return response.json().then(function(data){
-    if(!response.ok){var error=new Error(data.message||data.error||"telegram_check_failed");error.code=data.code||"telegram_check_failed";throw error}
+  }).then(function(response){return response.text().then(function(raw){
+    var data={};try{data=raw?JSON.parse(raw):{}}catch(parseError){}
+    if(!response.ok){
+      var detail=String(data.message||data.error||raw||"Пустой ответ сервера").replace(/\s+/g," ").slice(0,180);
+      var error=new Error(detail);
+      error.code=String(data.code||("http_"+response.status));
+      error.httpStatus=response.status;
+      throw error;
+    }
+    if(!raw||!data||typeof data!=="object")throw new Error("empty_or_invalid_server_response");
     return data;
   })});
 }
