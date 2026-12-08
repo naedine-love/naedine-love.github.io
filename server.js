@@ -590,7 +590,9 @@ app.get("/health/ydb", async (_req, res) => {
   }
 });
 
-/* Сайт создаёт короткоживущую сессию и получает deep-link бота. */
+/* Сайт создаёт короткоживущую сессию и получает deep-link бота.
+ * Keep session storage on YDB; request concurrency is configured by the deploy workflow.
+ */
 app.post("/api/telegram/start", async (req, res) => {
   if (!requireConfig(res)) return;
   const user = await firebaseUser(req, res);
