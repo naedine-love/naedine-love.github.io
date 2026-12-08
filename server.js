@@ -127,7 +127,11 @@ async function getMembership(telegramId) {
     error.code = result.code || "telegram_membership_check_failed";
     throw error;
   }
-  return result.subscribed === true;
+  const subscribed = result.subscribed === true;
+  await ydbStore.putRecord("telegramMemberships", id, {
+    telegramId: id, subscribed, source: "telegram_api", updatedAt: Date.now()
+  });
+  return subscribed;
 }
 /* Authenticated membership mirror from the Render Telegram bridge. */
 app.post("/internal/telegram/membership-sync", async (req, res) => {
