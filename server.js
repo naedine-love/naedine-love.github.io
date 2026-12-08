@@ -210,7 +210,9 @@ app.post("/internal/telegram/session/verify", async (req, res) => {
   try {
     const session = await ydbStore.getRecord("telegramLoginSessions", sessionId);
     if (!session) return sendError(res, 404, "session_not_found", "Сессия проверки не найдена.");
-    if (session.status === "verified" && String(session.telegramId || "") === telegramId) return res.json({ ok: true, alreadyVerified: true });
+    if (session.status === "verified" && String(session.telegramId || "") === telegramId) {
+      return res.json({ ok: true, alreadyVerified: true, roomCode: String(session.roomCode || "") });
+    }
     if (session.status !== "pending" || Number(session.expiresAt) < Date.now()) {
       return sendError(res, 410, "session_expired", "Ссылка проверки устарела. Начните заново.");
     }
@@ -220,7 +222,7 @@ app.post("/internal/telegram/session/verify", async (req, res) => {
     await ydbStore.putRecord("telegramLoginSessions", sessionId, {
       ...session, status: "verified", telegramId, verifiedAt: Date.now()
     });
-    return res.json({ ok: true, verified: true });
+    return res.json({ ok: true, verified: true, roomCode: String(session.roomCode || "") });
   } catch (error) {
     console.error("Telegram session verification failed:", error.message);
     return sendError(res, error.code === "telegram_membership_not_synced" ? 409 : 503,
@@ -600,10 +602,12 @@ app.post("/api/telegram/start", async (req, res) => {
   const nonce = crypto.randomBytes(18).toString("base64url");
   const deviceKey = String(req.body && req.body.deviceKey || "");
   const deviceKeyHash = /^[a-f0-9]{64}$/i.test(deviceKey) ? sha256(deviceKey) : null;
+  const requestedRoom = String(req.body && req.body.roomCode || "").trim().toUpperCase();
+  const roomCode = /^[A-Z0-9_-]{3,32}$/.test(requestedRoom) ? requestedRoom : "";
   const expiresAt = Date.now() + SESSION_TTL_MS;
   try {
     await ydbStore.putRecord("telegramLoginSessions", nonce, {
-      uid: user.uid, deviceKeyHash, status: "pending", createdAt: Date.now(), expiresAt
+      uid: user.uid, deviceKeyHash, roomCode, status: "pending", createdAt: Date.now(), expiresAt
     });
     return res.json({ ok: true, sessionId: nonce, botUrl: "https://t.me/NaedineAccessBot?start=" + nonce });
   } catch (error) {
