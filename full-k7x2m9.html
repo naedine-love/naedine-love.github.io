@@ -1883,10 +1883,8 @@ function revokeUnverifiedTelegramAccess(){
 function restoreTelegramAccess(){
   /* Проверяем право доступа именно для текущей комнаты и Firebase UID. */
   telegramApi("/api/telegram/access",{roomCode:ROOM&&ROOM.id||""}).then(applyTelegramAccess).catch(function(error){
-    /* A definite 403 must revoke the warm local cache; transient errors keep it. */
-    if(error&&(error.code==="telegram_not_linked"||error.code==="not_subscribed"||error.code==="not_room_member")){
-      revokeUnverifiedTelegramAccess();
-    }
+    /* Fail closed: if the live Telegram check fails, never keep previously unlocked blocks visible. */
+    revokeUnverifiedTelegramAccess();
     if(ROOM&&MODE==="room"){
       var status=el("roomAccessStatus");
       if(status){status.hidden=true;status.textContent="";}
