@@ -3042,7 +3042,7 @@ window.addEventListener("pagehide",function(){if(MODE==="room")writePresence(fal
    Сохранённую комнату проверяем отдельно: она открывается только по нажатию кнопки возврата. */
 authP.then(async function(){
   var incomingRoom="";
-  try{incomingRoom=new URLSearchParams(location.search).get("r")||new URLSearchParams(location.search).get("room")||""}catch(e){}
+  try{var incomingParams=new URLSearchParams(location.search);incomingRoom=incomingParams.get("r")||incomingParams.get("room")||incomingParams.get("return")||""}catch(e){}
   /* Explicit invite links are handled once by the dedicated restore handler below. */
   if(incomingRoom)return;
   showLobby();
@@ -3158,12 +3158,33 @@ authP.then(async function(){
   var originalShowLobby=showLobby;
   showLobby=function(){return originalShowLobby()};
   var roomQuery=initialUrlRoom;
-  if(roomQuery){try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}}
+  var returnRoomQuery="";try{returnRoomQuery=new URLSearchParams(location.search).get("return")||""}catch(e){}
+  if(roomQuery||returnRoomQuery){try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}}
   authP.then(async function(){
+    if(returnRoomQuery){
+      var returnCode=String(returnRoomQuery).trim().toUpperCase();
+      if(!/^[A-Z0-9_-]{3,32}$/.test(returnCode))throw new Error("invalid_room_code");
+      showRoomLoading("Возвращаемся в комнату…","Открываем вашу комнату и восстанавливаем ответы");
+      try{
+        await withTimeout(authP,12000,"auth-timeout");
+        var existing=await withTimeout(roomApi("/api/room/state",{roomCode:returnCode}),15000,"room-state-timeout");
+        var existingMembers=Array.isArray(existing.members)?existing.members:[];
+        if(!UID||existingMembers.indexOf(UID)<0)throw new Error("room_access_denied");
+        enterRoom(returnCode,existingMembers);
+        showBlockRoom();
+        window.scrollTo({top:0,behavior:"instant"});
+        roomMsg("");
+      }catch(returnError){
+        console.error("Existing room return failed:",returnError);
+        showLobby();
+        roomMsg(returnError&&returnError.message==="room_access_denied"?"Не удалось подтвердить доступ к этой комнате. Откройте её по своей сохранённой ссылке.":(errText(returnError)||"Не удалось вернуть комнату."));
+      }finally{hideRoomLoading()}
+      return;
+    }
     if(roomQuery){await originalInitialJoin(roomQuery);return}
     if(activeRoomReload){await originalInitialJoin(activeRoomReload);return}
     try{var flagged=sessionStorage.getItem("naedine_reload_room");if(flagged){sessionStorage.removeItem("naedine_reload_room");await originalInitialJoin(flagged)}}catch(e){}
-  }).catch(function(){});
+  }).catch(function(e){console.warn("Room return bootstrap failed:",e)});
   // Room code/share buttons stay available after modal has been dismissed.
   if(el("roomCodeModal")){var status=el("roomCodeStatus");if(status)status.setAttribute("aria-live","polite")}
 })();
