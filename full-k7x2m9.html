@@ -3154,6 +3154,7 @@ authP.then(async function(){
   // Allow the one-phone game entry from the existing game category.
   var gameLinks=document.querySelector('[data-couple-category-content="games"]');
   if(gameLinks){var one=document.createElement("button");one.type="button";one.setAttribute("data-couple-open","truthSolo");one.textContent="📱 Правда или действие · один телефон";gameLinks.appendChild(one)}
+  // Telegram return links use ?return= and restore this participant without joining anyone.
   // Restore directly into room on explicit room link or browser refresh.
   var originalShowLobby=showLobby;
   showLobby=function(){return originalShowLobby()};
