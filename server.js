@@ -107,15 +107,9 @@ async function getMembership(telegramId) {
     error.code = "invalid_telegram_id";
     throw error;
   }
-  // YDB is authoritative for Telegram membership; Render only verifies live Telegram state.
-  // For stale/missing cache entries, ask
-  // the Render bridge to verify the live Telegram membership; the bridge
-  // writes the verified result back through /internal/telegram/membership-sync.
-  const cached = await ydbStore.getRecord("telegramMemberships", id).catch(() => null);
-  if (cached && typeof cached.subscribed === "boolean" &&
-      Number(cached.updatedAt || 0) >= Date.now() - 10 * 60 * 1000) {
-    return cached.subscribed === true;
-  }
+  // Never authorize protected blocks from a cached positive membership result.
+  // Telegram membership can change at any time; every access restoration/check
+  // must ask the Render bridge for the current getChatMember status.
   if (!TELEGRAM_BRIDGE_URL || !TELEGRAM_BRIDGE_SECRET) {
     const error = new Error("Проверка Telegram временно недоступна.");
     error.code = "telegram_bridge_not_configured";
