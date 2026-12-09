@@ -38,19 +38,18 @@ service cloud.firestore {
         || (block == 12 && docId == '12_' + uid)
         || (block == 13 && docId == '13_' + uid)
         || (block == 14 && docId == '14_' + uid)
-        || (block == 15 && docId == '15_' + uid);
+        || (block == 15 && docId == '15_' + uid)
+        || (block == 16 && docId == '16_' + uid)
+        || (block == 17 && docId == '17_' + uid);
     }
 
-    // Temporary testing access: blocks 8–15 are open to both room members.
-    // Blocks 3–7 still require active Telegram access for both participants.
+    // Blocks 1–2 are free. Every block from 3 through 17 requires an active Telegram subscription.
     function canUseBlock(block) {
-      return block <= 2 || (block >= 8 && block <= 15) || hasTelegramAccess();
+      return block <= 2 || hasTelegramAccess();
     }
 
     function canReadBlockForBoth(block, ownerUid) {
-      return block <= 2
-        || (block >= 8 && block <= 15)
-        || (hasTelegramAccess() && hasTelegramAccessFor(ownerUid));
+      return block <= 2 || (hasTelegramAccess() && hasTelegramAccessFor(ownerUid));
     }
 
     function finished(roomId, blockKey, uid) {
@@ -136,7 +135,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.block is int
           && request.resource.data.block >= 1
-          && request.resource.data.block <= 15
+          && request.resource.data.block <= 17
           && canUseBlock(request.resource.data.block)
           && validBlockId(answerId, request.resource.data.block, request.auth.uid)
           && request.resource.data.a is map
@@ -158,7 +157,7 @@ service cloud.firestore {
           && request.resource.data.lastSeen is number
           && request.resource.data.typing is bool
           && request.resource.data.typingBlock is int
-          && request.resource.data.typingBlock >= 1 && request.resource.data.typingBlock <= 15
+          && request.resource.data.typingBlock >= 1 && request.resource.data.typingBlock <= 17
           && request.resource.data.typingAt is number;
         allow delete: if false;
       }
