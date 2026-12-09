@@ -1813,7 +1813,7 @@ function telegramApi(path,telegramData){
   }).then(function(token){
     var payload=Object.assign({},telegramData||{},{deviceKey:deviceAccessKey()});
     var apiBase=path==="/api/telegram/access"?ROOM_API_URL:ACCESS_API_URL;
-    var headers={"Content-Type":"application/json"};if(path==="/api/telegram/access"){headers["X-Firebase-ID-Token"]=token}else{headers.Authorization="Bearer "+token}return fetch(apiBase+path,{method:"POST",headers:headers,body:JSON.stringify(payload)});
+    var headers={"Content-Type":"application/json"};if(path==="/api/telegram/access"){headers["X-Firebase-ID-Token"]=token}else{headers.Authorization="Bearer "+token}return fetch(apiBase+path,{method:"POST",headers:headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
   }).then(function(response){return response.text().then(function(raw){
     var data={};try{data=raw?JSON.parse(raw):{}}catch(parseError){}
     if(!response.ok){
@@ -1855,13 +1855,17 @@ function startTelegramBotFlow(){
     button.textContent="Ожидаем подтверждение…";
     pollTelegramStatus(data.sessionId,0);
   }).catch(function(error){
-    if(telegramWindow&&!telegramWindow.closed){try{telegramWindow.close();}catch(closeError){}}
     var code=String(error&&error.code||"network_error");
     var message=String(error&&error.message||"Неизвестная ошибка");
     if(message.length>180)message=message.slice(0,180);
-    note.textContent=code==="server_not_configured"
-      ?"Сервер проверки ещё не настроен. Попробуйте позже."
-      :"Не удалось запустить проверку ("+code+"). "+message;
+    var fallbackBotUrl="https://t.me/NaedineAccessBot";
+    var fallbackOpened=false;
+    if(telegramWindow&&!telegramWindow.closed){
+      try{telegramWindow.location.replace(fallbackBotUrl);fallbackOpened=true;}catch(navigationError){}
+    }
+    note.innerHTML='Не удалось создать сессию проверки ('+code+'). '+(fallbackOpened
+      ?'Открылся бот. Вернитесь сюда и повторите попытку, когда связь восстановится.'
+      :' <a href="'+fallbackBotUrl+'" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline">Открыть бота @NaedineAccessBot</a>. После возвращения повторите попытку.');
     button.disabled=false;button.textContent="♡ Подписаться на Telegram";
     console.error("Naedine Telegram start failed:",code,message);
   });
