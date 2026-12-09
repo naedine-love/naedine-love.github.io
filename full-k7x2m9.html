@@ -2006,11 +2006,16 @@ function openBlock(n){
   if(n<1||n>19)return;
   if(!FULL&&n>=3&&n<=17){
     pendingProtectedBlock=n;
-    /* Recheck room-shared access before showing the paywall. Either participant may subscribe. */
+    /* Показываем окно сразу: проверка доступа не должна оставлять нажатие без реакции,
+       даже если запрос к backend задерживается. Если доступ уже есть — открываем блок. */
+    showPaywall();
     telegramApi("/api/telegram/access",{roomCode:ROOM&&ROOM.id||""}).then(function(data){
       applyTelegramAccess(data);
+      closePaywall();
       openBlock(n);
-    }).catch(function(){showPaywall()});
+    }).catch(function(){
+      showPaywall();
+    });
     return;
   }
   blk=n;chips();build();
