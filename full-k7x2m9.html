@@ -2048,6 +2048,7 @@ function listenRoom(){
       if(e.code==="room_not_found"||e.code==="not_room_member")roomMsg("Комната больше недоступна. Проверьте приглашение.");
     }).finally(function(){busy=false});
   }
+  var listeningRoomCode=ROOM&&ROOM.id;
   var onErr=function(error){
     console.warn("Firestore realtime listener unavailable; YDB safety refresh remains active:",error&&error.code||error);
   };
@@ -2058,16 +2059,18 @@ function listenRoom(){
     try{
       var ref=db.collection("rooms").doc(ROOM.id);
       unsubs.push(ref.onSnapshot(function(doc){
-        if(!doc.exists)return;
+        if(!ROOM||ROOM.id!==listeningRoomCode||!doc.exists)return;
         var data=doc.data()||{};
         ROOM.members=Array.isArray(data.members)?data.members:[];
         afterSync();
       },onErr));
       unsubs.push(ref.collection("presence").onSnapshot(function(snap){
+        if(!ROOM||ROOM.id!==listeningRoomCode)return;
         PRES={};snap.forEach(function(doc){var data=doc.data();if(data&&data.uid)PRES[data.uid]=data});
         updatePartnerPresence();
       },onErr));
       unsubs.push(ref.collection("progress").onSnapshot(function(snap){
+        if(!ROOM||ROOM.id!==listeningRoomCode)return;
         PRG={};snap.forEach(function(doc){
           var data=doc.data();if(!data||data.block<1||data.block>17)return;
           var row=PRG[data.block]||(PRG[data.block]={me:0,partner:0});
@@ -2076,6 +2079,7 @@ function listenRoom(){
         updateLiveTally();if(el("blockRoom").style.display!=="none")chips();
       },onErr));
       unsubs.push(ref.collection("done").onSnapshot(function(snap){
+        if(!ROOM||ROOM.id!==listeningRoomCode)return;
         DN={};snap.forEach(function(doc){
           var data=doc.data();if(!data||data.block<1||data.block>17)return;
           var row=DN[data.block]||(DN[data.block]={me:false,partner:false,pname:""});
