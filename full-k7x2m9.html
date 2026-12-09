@@ -1605,7 +1605,10 @@ function resumePendingTelegramFlow(){
 }
 window.addEventListener("pageshow",resumePendingTelegramFlow);
 function startTelegramBotFlow(){
-  var button=el("paywallUnlock"),note=el("paywallNote");
+  var button=el("paywallUnlock"),note=el("paywallNote"),telegramWindow=null;
+  /* Open a blank tab synchronously inside the user's tap; this preserves the room tab
+     and avoids losing the pending verification session during app handoff. */
+  try{telegramWindow=window.open("about:blank","_blank")}catch(e){}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
   telegramApi("/api/telegram/start",{roomCode:ROOM&&ROOM.id||""}).then(function(data){
@@ -1613,11 +1616,17 @@ function startTelegramBotFlow(){
     try{sessionStorage.setItem("kp_pending_telegram_session",JSON.stringify({sessionId:data.sessionId,startedAt:Date.now()}))}catch(e){}
     button.textContent="Ожидаем подтверждение…";
     pollTelegramStatus(data.sessionId,0);
-    /* Same-tab deep link avoids mobile popup blockers and blank intermediate windows. */
-    window.location.assign(data.botUrl);
+    if(telegramWindow&&!telegramWindow.closed){
+      telegramWindow.location.replace(data.botUrl);
+    }else{
+      /* Popup blockers: use the current tab as a safe fallback. */
+      window.location.assign(data.botUrl);
+    }
   }).catch(function(error){
+    if(telegramWindow&&!telegramWindow.closed)try{telegramWindow.close()}catch(e){}
     clearPendingTelegramSession();
-    note.textContent=error.code==="server_not_configured"?"Сервер проверки ещё не настроен. Попробуйте позже.":"Не удалось открыть Telegram. Проверьте интернет и попробуйте ещё раз.";
+    var code=error&&error.code||error&&error.message||"telegram_start_failed";
+    note.textContent=code==="server_not_configured"?"Сервер проверки ещё не настроен. Попробуйте позже.":"Не удалось подготовить переход в Telegram ("+code+"). Попробуйте ещё раз.";
     button.disabled=false;button.textContent="♡ Подписаться на Telegram";
   });
 }
