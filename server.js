@@ -866,6 +866,7 @@ const ROOM_DATA_COLLECTIONS = [
 ];
 const roomMigrationInFlight = new Map();
 const roomMigrationComplete = new Set();
+const roomRealtimeHydrated = new Set();
 
 async function ensureRoomDataInYdb(roomCode) {
   if (roomMigrationComplete.has(roomCode)) return true;
@@ -953,6 +954,8 @@ function mirrorRoomRealtimeRecord(roomCode, collectionName, documentId, data) {
 }
 function mirrorRoomRealtimeState(roomCode, room, state) {
   if (!firebaseReady) return Promise.resolve(false);
+  const key = String(roomCode);
+  if (roomRealtimeHydrated.has(key)) return Promise.resolve(true);
   const firestore = admin.firestore();
   const batch = firestore.batch();
   const roomRef = firestore.collection("rooms").doc(String(roomCode));
@@ -970,7 +973,7 @@ function mirrorRoomRealtimeState(roomCode, room, state) {
       batch.set(roomRef.collection(collectionName).doc(id), data, { merge: true });
     }
   }
-  return batch.commit();
+  return batch.commit().then(() => { roomRealtimeHydrated.add(key); return true; });
 }
 function fireAndForgetRealtimeMirror(promise, label) {
   Promise.resolve(promise).catch(error => {
