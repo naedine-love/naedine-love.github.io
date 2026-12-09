@@ -180,7 +180,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.block is int
           && request.resource.data.block >= 1 && request.resource.data.block <= 17
-          && canUseBlock(request.resource.data.block)
+          && canUseBlock(roomId, request.resource.data.block)
           && validBlockId(progressId, request.resource.data.block, request.auth.uid)
           && request.resource.data.count is int
           && request.resource.data.count >= 0 && request.resource.data.count <= 15
