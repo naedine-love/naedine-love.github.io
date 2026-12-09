@@ -1994,8 +1994,16 @@ function showBlockRoom(){
   el("pact").style.display="none";el("res").style.display="none";
 }
 function openBlock(n){
-  if(n<1||n>17)return;
-  if(!FULL&&n>=3&&n<=17){pendingProtectedBlock=n;showPaywall();return}
+  if(n<1||n>19)return;
+  if(!FULL&&n>=3&&n<=17){
+    pendingProtectedBlock=n;
+    /* Recheck room-shared access before showing the paywall. Either participant may subscribe. */
+    telegramApi("/api/telegram/access",{roomCode:ROOM&&ROOM.id||""}).then(function(data){
+      applyTelegramAccess(data);
+      openBlock(n);
+    }).catch(function(){showPaywall()});
+    return;
+  }
   blk=n;chips();build();
   window.scrollTo({top:0,behavior:"smooth"});
 }
