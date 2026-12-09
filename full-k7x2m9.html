@@ -1624,6 +1624,8 @@ var PAID_DISTANCE=false;
 var BLOCKS=[1,2,3,4,5,6,7], CHANNEL_URL="https://t.me/zhenazekaa";
 var ACCESS_API_URL="https://naedine-telegram-access.onrender.com";
 var ROOM_API_URL="https://bbah6qt4vvkh3h5nls27.containers.yandexcloud.net";
+/* Warm both APIs in the background so free/serverless cold starts do not delay room actions. */
+(function(){[ROOM_API_URL,ACCESS_API_URL].forEach(function(url){try{fetch(url+"/health",{method:"GET",cache:"no-store",mode:"cors"}).catch(function(){});}catch(e){}})})();
 var roomPollTimer=null;
 var pendingProtectedBlock=3;
 var TITLES={"1":"1. Узнаём друг друга ближе","2":"2. Вкусы и любимое","3":"3. Наш общий быт","4":"4. Впечатления и планы","5":"5. Учимся понимать друг друга","6":"6. Нежность и близость","7":"7. Интимная жизнь (18+)","8":"8. Ожидания от отношений","9":"9. Границы и личное пространство","10":"10. Семья, друзья и окружение","11":"11. Деньги и будущее","12":"12. Поддержка и кризисы","13":"13. Доверие и безопасность","14":"14. Благодарность и традиции","15":"15. За закрытой дверью (18+)","16":"16. На расстоянии","17":"17. Сквозь стены","18":"Наши договорённости","19":"Все ответы"};
