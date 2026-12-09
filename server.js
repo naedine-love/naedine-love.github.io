@@ -671,7 +671,7 @@ app.post("/api/telegram/status", async (req, res) => {
   if (data.status !== "verified") return res.json({ ok: true, status: "pending" });
   const linked = await getPrivateTelegram(user.uid);
   if (!linked || !linked.telegramId) return sendError(res, 403, "telegram_not_linked", "Не удалось связать Telegram с игрой.");
-  const subscribed = await getMembership(linked.telegramId);
+  const subscribed = await getMembership(linked.telegramId, { allowRecentCache: true });
   if (!subscribed) {
     await deleteTelegramEntitlement(user.uid).catch(() => {});
     await ydbStore.deleteRecord("telegramLoginSessions", sessionId).catch(() => {});
