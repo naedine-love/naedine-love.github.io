@@ -1,7 +1,8 @@
 const express = require("express");
 const crypto = require("node:crypto");
-const admin = require("firebase-admin");
-const { cert } = require("firebase-admin/app");
+const { initializeApp, cert } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
 const questions = (() => {
   try { return JSON.parse(process.env.PROTECTED_QUESTIONS_JSON || "null"); }
@@ -41,7 +42,7 @@ try {
   if (raw) {
     const serviceAccount = JSON.parse(raw);
     firebaseProjectId = process.env.FIREBASE_PROJECT_ID || serviceAccount.project_id || "";
-    admin.initializeApp({
+    initializeApp({
       credential: cert(serviceAccount),
       projectId: process.env.FIREBASE_PROJECT_ID || serviceAccount.project_id
     });
@@ -80,7 +81,7 @@ function sha256(value) { return crypto.createHash("sha256").update(String(value)
 function adminAuthorized(req, res, next) {
   const match = String(req.get("authorization") || "").match(/^Bearer (.+)$/i);
   if (!match) return sendError(res, 401, "admin_auth_required", "Сначала войдите через Telegram.");
-  const ref = admin.firestore().collection("adminSessions").doc(sha256(match[1]));
+  const ref = getFirestore().collection("adminSessions").doc(sha256(match[1]));
   ref.get().then(snap => {
     if (!snap.exists || Number(snap.data().expiresAt) < Date.now()) return sendError(res, 401, "admin_session_expired", "Сессия завершилась. Войдите ещё раз.");
     req.adminSessionRef = ref;
@@ -104,7 +105,7 @@ async function firebaseUser(req, res) {
     sendError(res, 401, "auth_required", "Не удалось определить сессию игры.");
     return null;
   }
-  try { return await admin.auth().verifyIdToken(match[1]); }
+  try { return await getAuth().verifyIdToken(match[1]); }
   catch (error) {
     console.error("Firebase ID token verification failed:", { code: error && error.code || "unknown", message: error && error.message || "unknown", adminProjectId: firebaseProjectId });
     sendError(res, 401, "invalid_firebase_token", "Сессия игры устарела. Обновите страницу.");
@@ -112,7 +113,7 @@ async function firebaseUser(req, res) {
   }
 }
 function membershipRef(telegramId) {
-  return admin.firestore().collection("telegramMemberships").doc(String(telegramId));
+  return getFirestore().collection("telegramMemberships").doc(String(telegramId));
 }
 async function saveMembership(telegramId, subscribed, source) {
   await membershipRef(telegramId).set({
@@ -171,13 +172,13 @@ app.post("/internal/telegram/health", async (req, res) => {
   }
 });
 function privateTelegramRef(uid) {
-  return admin.firestore().doc("users/" + uid + "/private/telegram");
+  return getFirestore().doc("users/" + uid + "/private/telegram");
 }
 function entitlementRef(uid) {
-  return admin.firestore().doc("users/" + uid + "/entitlements/telegram");
+  return getFirestore().doc("users/" + uid + "/entitlements/telegram");
 }
 async function grantAccess(uid, telegramUser) {
-  const now = admin.firestore.FieldValue.serverTimestamp();
+  const now = FieldValue.serverTimestamp();
   await privateTelegramRef(uid).set({
     telegramId: String(telegramUser.id),
     username: String(telegramUser.username || ""),
@@ -189,12 +190,12 @@ async function grantAccess(uid, telegramUser) {
 }
 async function grantDeviceAccess(deviceKeyHash, telegramUser, uid) {
   if (!deviceKeyHash) return;
-  await admin.firestore().collection("deviceEntitlements").doc(deviceKeyHash).set({
+  await getFirestore().collection("deviceEntitlements").doc(deviceKeyHash).set({
     telegramId: String(telegramUser.id),
     uid: String(uid),
     active: true,
     channel: CHANNEL_ID,
-    checkedAt: admin.firestore.FieldValue.serverTimestamp()
+    checkedAt: FieldValue.serverTimestamp()
   }, { merge: true });
 }
 async function sendBotMessage(chatId, text, replyMarkup) {
@@ -232,8 +233,8 @@ app.post("/api/admin/login/start", async (_req, res) => {
   try {
     const challengeId = crypto.randomBytes(24).toString("base64url");
     const expiresAt = Date.now() + ADMIN_CHALLENGE_TTL_MS;
-    await admin.firestore().collection("adminLoginChallenges").doc(challengeId).set({
-      status: "pending", createdAt: admin.firestore.FieldValue.serverTimestamp(), expiresAt
+    await getFirestore().collection("adminLoginChallenges").doc(challengeId).set({
+      status: "pending", createdAt: FieldValue.serverTimestamp(), expiresAt
     });
     return res.json({ ok: true, challengeId, expiresAt, botUrl: "https://t.me/NaedineAccessBot?start=admin_" + challengeId });
   } catch (error) {
@@ -245,7 +246,7 @@ app.get("/api/admin/login/status", async (req, res) => {
   if (!firebaseReady) return sendError(res, 503, "server_not_configured", "Сервер ещё не настроен.");
   const challengeId = String(req.query.challengeId || "");
   if (!/^[A-Za-z0-9_-]{24,40}$/.test(challengeId)) return sendError(res, 400, "invalid_challenge", "Ссылка входа недействительна.");
-  const ref = admin.firestore().collection("adminLoginChallenges").doc(challengeId);
+  const ref = getFirestore().collection("adminLoginChallenges").doc(challengeId);
   try {
     const snap = await ref.get();
     if (!snap.exists) return sendError(res, 404, "challenge_not_found", "Запрос входа не найден.");
@@ -257,17 +258,17 @@ app.get("/api/admin/login/status", async (req, res) => {
     if (data.status !== "approved") return res.json({ ok: true, status: "pending" });
     const token = crypto.randomBytes(32).toString("base64url");
     const tokenHash = sha256(token);
-    const sessionRef = admin.firestore().collection("adminSessions").doc(tokenHash);
-    const db = admin.firestore();
+    const sessionRef = getFirestore().collection("adminSessions").doc(tokenHash);
+    const db = getFirestore();
     const outcome = await db.runTransaction(async tx => {
       const fresh = await tx.get(ref);
       if (!fresh.exists || fresh.data().status !== "approved" || fresh.data().consumed === true || Number(fresh.data().expiresAt) < Date.now()) return false;
       tx.set(sessionRef, {
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        createdAt: FieldValue.serverTimestamp(),
         expiresAt: Date.now() + ADMIN_SESSION_TTL_MS,
         telegramId: String(fresh.data().telegramId || "")
       });
-      tx.update(ref, { status: "consumed", consumed: true, consumedAt: admin.firestore.FieldValue.serverTimestamp() });
+      tx.update(ref, { status: "consumed", consumed: true, consumedAt: FieldValue.serverTimestamp() });
       return true;
     });
     if (!outcome) return res.json({ ok: true, status: "pending" });
@@ -283,7 +284,7 @@ app.get("/api/admin/stats", adminAuthorized, async (req, res) => {
   const todayStart = new Date(); todayStart.setUTCHours(0, 0, 0, 0);
   const cutoff = windowKey === "today" ? todayStart.getTime() : windowKey === "7d" ? now - 7 * 24 * 60 * 60 * 1000 : 0;
   try {
-    const db = admin.firestore();
+    const db = getFirestore();
     const roomSnap = await db.collection("rooms").get();
     const rooms = roomSnap.docs;
     const uniqueParticipants = new Set();
@@ -382,8 +383,8 @@ app.post("/api/telegram/start", async (req, res) => {
     const deviceKey = String(req.body && req.body.deviceKey || "");
     const deviceKeyHash = /^[a-f0-9]{64}$/i.test(deviceKey) ? sha256(deviceKey) : null;
     const expiresAt = Date.now() + SESSION_TTL_MS;
-    await admin.firestore().collection("telegramLoginSessions").doc(nonce).set({
-      uid: user.uid, deviceKeyHash, status: "pending", createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    await getFirestore().collection("telegramLoginSessions").doc(nonce).set({
+      uid: user.uid, deviceKeyHash, status: "pending", createdAt: FieldValue.serverTimestamp(),
       expiresAt
     });
     return res.json({ ok: true, sessionId: nonce, botUrl: "https://t.me/NaedineAccessBot?start=" + nonce });
@@ -400,7 +401,7 @@ app.post("/api/telegram/status", async (req, res) => {
   if (!user) return;
   const sessionId = String(req.body && req.body.sessionId || "");
   if (!/^[A-Za-z0-9_-]{20,40}$/.test(sessionId)) return sendError(res, 400, "invalid_session", "Ссылка проверки недействительна.");
-  const ref = admin.firestore().collection("telegramLoginSessions").doc(sessionId);
+  const ref = getFirestore().collection("telegramLoginSessions").doc(sessionId);
   const snap = await ref.get();
   const data = snap.exists ? snap.data() : null;
   const deviceKey = String(req.body && req.body.deviceKey || "");
@@ -422,7 +423,7 @@ app.post("/api/telegram/status", async (req, res) => {
     await ref.delete().catch(() => {});
     return sendError(res, 403, "not_subscribed", "Подписка на канал «Наедине» не найдена.");
   }
-  await entitlementRef(user.uid).set({ active: true, channel: CHANNEL_ID, checkedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  await entitlementRef(user.uid).set({ active: true, channel: CHANNEL_ID, checkedAt: FieldValue.serverTimestamp() }, { merge: true });
   await ref.delete().catch(() => {});
   return res.json({ ok: true, status: "verified", blocks: questions });
 });
@@ -464,7 +465,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       }).catch(error => console.warn("Telegram callback acknowledgement failed:", error.message));
       if (!match || !chatId || !telegramUser) return;
       const nonce = match[1];
-      const ref = admin.firestore().collection("telegramLoginSessions").doc(nonce);
+      const ref = getFirestore().collection("telegramLoginSessions").doc(nonce);
       const snap = await ref.get();
       if (!snap.exists || snap.data().status !== "pending" || Number(snap.data().expiresAt) < Date.now()) {
         await sendBotMessage(chatId, "Ссылка проверки устарела. Вернитесь на сайт и нажмите «Подписаться на Telegram» ещё раз.");
@@ -477,7 +478,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       }
       await grantAccess(snap.data().uid, telegramUser);
       await grantDeviceAccess(snap.data().deviceKeyHash, telegramUser, snap.data().uid);
-      await ref.set({ status: "verified", telegramId: String(telegramUser.id), verifiedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      await ref.set({ status: "verified", telegramId: String(telegramUser.id), verifiedAt: FieldValue.serverTimestamp() }, { merge: true });
       await sendBotMessage(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
       return;
     }
@@ -493,13 +494,13 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
           await sendBotMessage(chatId, "У этого аккаунта нет доступа к панели статистики.");
           return;
         }
-        const challengeRef = admin.firestore().collection("adminLoginChallenges").doc(adminStart[1]);
+        const challengeRef = getFirestore().collection("adminLoginChallenges").doc(adminStart[1]);
         const challengeSnap = await challengeRef.get();
         if (!challengeSnap.exists || challengeSnap.data().status !== "pending" || Number(challengeSnap.data().expiresAt) < Date.now()) {
           await sendBotMessage(chatId, "Запрос входа устарел. Вернитесь на страницу статистики и начните вход заново.");
           return;
         }
-        await challengeRef.set({ status: "approved", telegramId: String(from.id), approvedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        await challengeRef.set({ status: "approved", telegramId: String(from.id), approvedAt: FieldValue.serverTimestamp() }, { merge: true });
         await sendBotMessage(chatId, "Доступ администратора подтверждён 💚 Вернитесь на страницу статистики.");
         return;
       }
@@ -515,7 +516,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       await sendBotMessage(chatId, "Привет! ❤️ Чтобы открыть все оставшиеся темы, вернитесь на сайт «Наедине» и нажмите «Подписаться на Telegram».");
       return;
     }
-    const ref = admin.firestore().collection("telegramLoginSessions").doc(nonce);
+    const ref = getFirestore().collection("telegramLoginSessions").doc(nonce);
     const snap = await ref.get();
     if (!snap.exists || snap.data().status !== "pending" || Number(snap.data().expiresAt) < Date.now()) {
       await sendBotMessage(chatId, "Ссылка проверки устарела. Вернитесь на сайт и нажмите «Подписаться на Telegram» ещё раз.");
@@ -527,7 +528,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       return;
     }
     await grantAccess(snap.data().uid, from);
-    await ref.set({ status: "verified", telegramId: String(from.id), verifiedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    await ref.set({ status: "verified", telegramId: String(from.id), verifiedAt: FieldValue.serverTimestamp() }, { merge: true });
     await sendBotMessage(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
   } catch (error) {
     console.error("Telegram webhook error:", error.message);
@@ -541,7 +542,7 @@ app.post("/api/telegram/access", async (req, res) => {
   const deviceKey=String(req.body&&req.body.deviceKey||""),deviceKeyHash=/^[a-f0-9]{64}$/i.test(deviceKey)?sha256(deviceKey):null;
   const roomCode=String(req.body&&req.body.roomCode||"").trim().toUpperCase();
   try {
-    const db=admin.firestore();
+    const db=getFirestore();
     let members=[user.uid], roomRef=null;
     if(roomCode){
       if(!/^[A-HJ-NP-Z2-9]{4}(?:-[A-HJ-NP-Z2-9]{4}){2}$/.test(roomCode))
@@ -576,14 +577,14 @@ app.post("/api/telegram/access", async (req, res) => {
       const check=byUid.get(uid)||{subscribed:false};
       if(check.subscribed){
         await ref.set({
-          active:true,channel:CHANNEL_ID,checkedAt:admin.firestore.FieldValue.serverTimestamp(),
-          sharedFromRoom:admin.firestore.FieldValue.delete(),
-          sharedFromUid:admin.firestore.FieldValue.delete()
+          active:true,channel:CHANNEL_ID,checkedAt:FieldValue.serverTimestamp(),
+          sharedFromRoom:FieldValue.delete(),
+          sharedFromUid:FieldValue.delete()
         },{merge:true});
       }else if(hasRoomAccess&&uid!==subscriberUid){
         await ref.set({
           active:true,channel:CHANNEL_ID,sharedFromRoom:roomCode,
-          sharedFromUid:subscriberUid,checkedAt:admin.firestore.FieldValue.serverTimestamp()
+          sharedFromUid:subscriberUid,checkedAt:FieldValue.serverTimestamp()
         },{merge:true});
       }else{
         const previous=await ref.get();
@@ -600,7 +601,7 @@ app.post("/api/telegram/access", async (req, res) => {
     if(deviceKeyHash){
       await db.collection("deviceEntitlements").doc(deviceKeyHash).set({
         uid:user.uid,active:true,channel:CHANNEL_ID,roomCode:roomCode||"",
-        checkedAt:admin.firestore.FieldValue.serverTimestamp()
+        checkedAt:FieldValue.serverTimestamp()
       },{merge:true});
     }
     return res.json({ok:true,access:own.subscribed?"subscriber":"couple",blocks:questions});
@@ -630,7 +631,7 @@ async function coupleContext(req, res) {
     return null;
   }
   try {
-    const db = admin.firestore();
+    const db = getFirestore();
     const roomRef = db.collection("rooms").doc(roomCode);
     const roomSnap = await roomRef.get();
     if (!roomSnap.exists) {
@@ -912,7 +913,7 @@ app.post("/api/purchase/robokassa/result", async (req, res) => {
   if (!firebaseReady) return reply(503, "firebase unavailable");
 
   try {
-    const db = admin.firestore();
+    const db = getFirestore();
     const invoiceRef = db.collection("robokassaInvoices").doc(invoiceId);
     const invoiceSnap = await invoiceRef.get();
     if (!invoiceSnap.exists) return reply(404, "invoice not found");
@@ -966,7 +967,7 @@ app.get("/api/purchase/orders", async (req, res) => {
     return sendError(res, 400, "invalid_room", "Проверьте код комнаты.");
   }
   try {
-    const roomRef = admin.firestore().collection("rooms").doc(roomCode);
+    const roomRef = getFirestore().collection("rooms").doc(roomCode);
     const roomSnap = await roomRef.get();
     if (!roomSnap.exists || !Array.isArray(roomSnap.data().members) || !roomSnap.data().members.map(String).includes(user.uid)) {
       return sendError(res, 403, "not_room_member", "У вас нет доступа к этой комнате.");
@@ -1410,7 +1411,7 @@ app.post("/api/couple/notifications/read", async (req, res) => {
     const ref = ctx.roomRef.collection("activities").doc(activityId);
     const snap = await ref.get();
     if (!snap.exists || snap.data().toUid !== ctx.user.uid) return sendError(res, 404, "activity_not_found", "Уведомление не найдено.");
-    await ref.update({ readBy: admin.firestore.FieldValue.arrayUnion(ctx.user.uid) });
+    await ref.update({ readBy: FieldValue.arrayUnion(ctx.user.uid) });
     return res.json({ ok: true });
   } catch (error) {
     console.error("Notification read failed:", error.message);
@@ -1428,7 +1429,7 @@ app.post("/api/room-transfer/create", async (req, res) => {
     return sendError(res, 400, "invalid_room", "Проверьте код комнаты.");
   }
   try {
-    const db = admin.firestore();
+    const db = getFirestore();
     const roomRef = db.collection("rooms").doc(roomCode);
     const roomSnap = await roomRef.get();
     const members = roomSnap.exists && Array.isArray(roomSnap.data().members) ? roomSnap.data().members.map(String) : [];
@@ -1462,7 +1463,7 @@ app.post("/api/room-transfer/redeem", async (req, res) => {
     return sendError(res, 400, "invalid_transfer_token", "Ссылка для переноса недействительна.");
   }
   try {
-    const db = admin.firestore();
+    const db = getFirestore();
     const transferRef = db.collection("roomTransfers").doc(sha256(token));
     const result = await db.runTransaction(async tx => {
       const transferSnap = await tx.get(transferRef);
@@ -1488,7 +1489,7 @@ app.post("/api/room-transfer/redeem", async (req, res) => {
       };
       return sendError(res, 410, result.error, messages[result.error]);
     }
-    const customToken = await admin.auth().createCustomToken(result.uid, { roomTransfer: true });
+    const customToken = await getAuth().createCustomToken(result.uid, { roomTransfer: true });
     res.setHeader("Cache-Control", "no-store");
     return res.json({ ok: true, customToken, roomCode: result.roomCode });
   } catch (error) {
