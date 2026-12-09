@@ -865,12 +865,17 @@ const ROOM_DATA_COLLECTIONS = [
   "games", "coupleMemories", "answers"
 ];
 const roomMigrationInFlight = new Map();
+const roomMigrationComplete = new Set();
 
 async function ensureRoomDataInYdb(roomCode) {
+  if (roomMigrationComplete.has(roomCode)) return true;
   const markerPath = "rooms/" + roomCode + "/migrationMeta";
   const markerId = "couple-api-v1";
   const existingMarker = await ydbStore.getRecord(markerPath, markerId);
-  if (existingMarker && existingMarker.status === "completed") return true;
+  if (existingMarker && existingMarker.status === "completed") {
+    roomMigrationComplete.add(roomCode);
+    return true;
+  }
   if (roomMigrationInFlight.has(roomCode)) return roomMigrationInFlight.get(roomCode);
 
   const task = (async () => {
@@ -888,6 +893,7 @@ async function ensureRoomDataInYdb(roomCode) {
         completedAt: Date.now(),
         source: "ydb-native"
       });
+      roomMigrationComplete.add(roomCode);
       return true;
     }
 
@@ -908,6 +914,7 @@ async function ensureRoomDataInYdb(roomCode) {
       copiedDocuments: copied,
       completedAt: Date.now()
     });
+    roomMigrationComplete.add(roomCode);
     return true;
   })();
 
