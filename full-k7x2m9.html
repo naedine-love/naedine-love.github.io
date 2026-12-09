@@ -1759,6 +1759,7 @@ function applyTelegramAccess(data){
     localStorage.setItem("kp_full_access","1");
     localStorage.setItem("kp_full_access_checked_at",String(Date.now()));
     localStorage.setItem("kp_full_access_room",ROOM&&ROOM.id||"");
+    localStorage.setItem("kp_full_access_uid",String(UID||""));
   }catch(e){}
   updateOverview();chips();
 }
@@ -1916,6 +1917,7 @@ function revokeUnverifiedTelegramAccess(){
     localStorage.removeItem("kp_full_access");
     localStorage.removeItem("kp_full_access_checked_at");
     localStorage.removeItem("kp_full_access_room");
+    localStorage.removeItem("kp_full_access_uid");
   }catch(e){}
   updateOverview();chips();
 }
@@ -1933,15 +1935,16 @@ function restoreTelegramAccess(){
     if(!ROOM||ROOM.id!==requestedRoom||MODE!=="room")return null;
     var denied=!!(error&&(error.httpStatus===403||
       error.code==="telegram_not_linked"||error.code==="not_subscribed"||error.code==="not_room_member"));
-    var checkedAt=0,checkedRoom="";
+    var checkedAt=0,checkedRoom="",checkedUid="";
     try{
       checkedAt=Number(localStorage.getItem("kp_full_access_checked_at")||0);
       checkedRoom=String(localStorage.getItem("kp_full_access_room")||"");
+      checkedUid=String(localStorage.getItem("kp_full_access_uid")||"");
     }catch(e){}
     /* Keep a just-verified grant briefly on network errors, but never across rooms
        and never after an explicit Telegram denial. This avoids locking subscribers
        because a transient bridge timeout while keeping revocation bounded. */
-    var recentSameRoom=!denied&&checkedRoom===requestedRoom&&checkedAt>0&&Date.now()-checkedAt>=0&&Date.now()-checkedAt<=30000;
+    var recentSameRoom=!denied&&checkedRoom===requestedRoom&&checkedUid===String(UID||"")&&checkedAt>0&&Date.now()-checkedAt>=0&&Date.now()-checkedAt<=30000;
     if(!recentSameRoom)revokeUnverifiedTelegramAccess();
     var status=el("roomAccessStatus");
     if(status){status.hidden=true;status.textContent="";}
@@ -2223,10 +2226,10 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!el("roomCo
 
 function enterRoom(code,initialMembers){
   PAID_BLOCKS=[];PAID_BUNDLE=false;PAID_DISTANCE=false;
-  var previousRoom=sget("room"),cachedAccessRoom="";
-  try{cachedAccessRoom=String(localStorage.getItem("kp_full_access_room")||"")}catch(e){}
-  /* Telegram access belongs to one room only; never carry a grant into a new room. */
-  if((ROOM&&ROOM.id!==code)||(previousRoom&&previousRoom!==code)||(cachedAccessRoom&&cachedAccessRoom!==code))
+  var previousRoom=sget("room"),cachedAccessRoom="",cachedAccessUid="";
+  try{cachedAccessRoom=String(localStorage.getItem("kp_full_access_room")||"");cachedAccessUid=String(localStorage.getItem("kp_full_access_uid")||"")}catch(e){}
+  /* Telegram access belongs to one room and one Firebase user; never carry a grant across either boundary. */
+  if((ROOM&&ROOM.id!==code)||(previousRoom&&previousRoom!==code)||(cachedAccessRoom&&cachedAccessRoom!==code)||(FULL&&cachedAccessUid!==String(UID||"")))
     revokeUnverifiedTelegramAccess();
   if(previousRoom)migrateLegacyRoomData(previousRoom);
   if(ROOM&&ROOM.id!==code)writePresence(false);
