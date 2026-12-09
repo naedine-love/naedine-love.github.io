@@ -100,16 +100,28 @@ async function firebaseUser(req, res, options = {}) {
     return null;
   }
 }
-async function getMembership(telegramId) {
+async function getMembership(telegramId, options = {}) {
   const id = String(telegramId || "");
   if (!isValidTelegramId(id)) {
     const error = new Error("Не удалось определить Telegram ID.");
     error.code = "invalid_telegram_id";
     throw error;
   }
-  // Never authorize protected blocks from a cached positive membership result.
-  // Telegram membership can change at any time; every access restoration/check
-  // must ask the Render bridge for the current getChatMember status.
+  // Reuse a freshly verified membership briefly during room restoration.
+  // Older results always fall through to a fresh Telegram check.
+  if (options && options.allowRecentCache === true) {
+    try {
+      const cached = await ydbStore.getRecord("telegramMemberships", id);
+      const updatedAt = Number(cached && cached.updatedAt || 0);
+      const age = Date.now() - updatedAt;
+      if (cached && typeof cached.subscribed === "boolean" &&
+          Number.isFinite(updatedAt) && age >= 0 && age <= 60 * 1000) {
+        return cached.subscribed;
+      }
+    } catch (cacheError) {
+      console.warn("Recent Telegram membership cache unavailable:", cacheError.message);
+    }
+  }
   if (!TELEGRAM_BRIDGE_URL || !TELEGRAM_BRIDGE_SECRET) {
     const error = new Error("Проверка Telegram временно недоступна.");
     error.code = "telegram_bridge_not_configured";
@@ -774,7 +786,7 @@ app.post("/api/telegram/access", async (req, res) => {
       const linked=await getPrivateTelegram(uid);
       const telegramId=String(linked&&linked.telegramId||"");
       if(!telegramId) return {subscribed:false,telegramId:""};
-      return {subscribed:await getMembership(telegramId),telegramId};
+      return {subscribed:await getMembership(telegramId,{allowRecentCache:true}),telegramId};
     }
 
     const checks=await Promise.all(members.map(uid=>checkCurrentSubscription(uid)));
