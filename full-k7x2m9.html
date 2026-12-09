@@ -1306,7 +1306,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
   <section id="blockRoom" class="block-room">
     <p id="roomAccessStatus" class="room-access-status" role="status" aria-live="polite" hidden></p>
     <div class="couple-overview" id="coupleOverview" aria-live="polite"><div class="overview-top"><span>♡ Ваш общий путь</span><strong id="overallCount">0 из 17 блоков</strong></div><div class="overview-track"><i id="overallFill"></i></div><p id="overviewNote">Каждый разговор — ещё один шаг навстречу.</p></div>
-    <div class="block-room-intro"><span class="block-room-mark">♡</span><h2>Выберите настроение вечера</h2><p>Каждый блок — отдельная тема для разговора. Начните с того, что откликается вам обоим.</p></div>
+    <div class="block-room-intro"><span class="block-room-mark">♡</span><h2>Ваш общий путь</h2><p>17 тем для тёплых и честных разговоров. Выбирайте любой блок, который хочется пройти вместе.</p></div>
     <div class="block-heading"><strong>Все темы</strong><span>17 разделов · ваш общий путь</span></div>
     <div class="chips" id="chips" role="group" aria-label="Блоки"></div>
     <p class="block-room-foot">Не обязательно проходить всё сразу. Возвращайтесь к любому блоку, когда захотите ♡</p>
@@ -1430,7 +1430,7 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
     <div class="paywall-heart">♡</div>
     <p class="eyebrow">ВАШ ПУТЬ МОЖЕТ ПРОДОЛЖИТЬСЯ</p>
     <h2 id="paywallTitle">Понравилась демоверсия?</h2>
-    <p>Вы прошли первые два блока — это только начало. Впереди ещё пять тем: совместная жизнь, мечты, важные разговоры и близость.</p>
+    <p>Вы прошли первые два блока — это только начало. Впереди ещё пятнадцать тем — от совместной жизни и доверия до отношений на расстоянии и писем сквозь стены.</p>
     <p><strong>Подпишитесь на Telegram-канал «Наедине»</strong>, чтобы получить доступ к продолжению и пройти оставшиеся темы вместе.</p>
     <div class="paywall-actions">
       <button class="btn main" id="paywallUnlock" type="button">♡ Подписаться на Telegram</button>
@@ -2191,7 +2191,7 @@ function renderFin(){
       f.classList.add("both-done");
       var allTogether=Array.from({length:17},function(_,i){return i+1}).every(function(n){return !!REV[n]});
       if(allTogether){
-        add("p","Вы прошли первые семь тем вместе. Спасибо, что нашли время услышать друг друга. Пусть это тепло останется с вами и за пределами «Наедине» ♡");
+        add("p","Вы прошли все 17 блоков вместе. Спасибо, что нашли время услышать друг друга. Пусть это тепло останется с вами и за пределами «Наедине» ♡");
         var b=add("button","Открыть вашу общую историю");b.className="btn main";b.onclick=function(){blk=19;chips();build()};
       }else{
         add("p","Вы прошли этот этап вместе ♥ Теперь можно спокойно открыть ответы друг друга.");
