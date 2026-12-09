@@ -1821,8 +1821,11 @@ function telegramApi(path,telegramData){
     return firebase.auth().currentUser.getIdToken();
   }).then(function(token){
     var payload=Object.assign({},telegramData||{},{deviceKey:deviceAccessKey()});
-    var apiBase=path==="/api/telegram/access"?ROOM_API_URL:ACCESS_API_URL;
-    var headers={"Content-Type":"application/json"};if(path==="/api/telegram/access"){headers["X-Firebase-ID-Token"]=token}else{headers.Authorization="Bearer "+token}return fetch(apiBase+path,{method:"POST",headers:headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
+    // Session start, polling and room access all go straight to Yandex.
+    // The Render service is only the Telegram webhook/membership bridge; proxying
+    // these user requests through its free instance added a cold-start and a hop.
+    var headers={"Content-Type":"application/json","X-Firebase-ID-Token":token};
+    return fetch(ROOM_API_URL+path,{method:"POST",headers:headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
   }).then(function(response){return response.text().then(function(raw){
     var data={};try{data=raw?JSON.parse(raw):{}}catch(parseError){}
     if(!response.ok){
