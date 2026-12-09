@@ -1558,7 +1558,7 @@ try{if(typeof firebase!=="undefined"){
 try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}
 function applyTelegramAccess(data){
   var blocks=data&&data.blocks||{};
-  if(!data||data.ok!==true||!data.access||[3,4,5,6,7].some(function(n){return !Array.isArray(blocks[n])||blocks[n].length===0})){
+  if(!data||data.ok!==true||!(data.access==="subscriber"||data.access==="couple"||data.status==="verified")||[3,4,5,6,7].some(function(n){return !Array.isArray(blocks[n])||blocks[n].length===0})){
     revokeUnverifiedTelegramAccess();
     throw new Error("telegram_access_not_confirmed");
   }
