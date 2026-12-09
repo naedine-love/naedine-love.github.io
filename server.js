@@ -1085,9 +1085,6 @@ app.post("/api/room/join", async (req, res) => {
     if (result === "not_found") return sendError(res, 404, "room_not_found", "Комната не найдена. Проверьте код приглашения.");
     if (result === "full") return sendError(res, 409, "room_full", "В этой комнате уже двое.");
     if (result === "invalid") return sendError(res, 409, "invalid_room_members", "Состав комнаты некорректен. Попросите создать новое приглашение.");
-    await ydbStore.putRecord("rooms/" + roomCode + "/migrationMeta", "couple-api-v1", {
-      status: "completed", version: 1, completedAt: Date.now(), source: "ydb-authoritative"
-    });
     roomMigrationComplete.add(roomCode);
     fireAndForgetRealtimeMirror(mirrorRoomRealtimeRoom(roomCode, { members, created: createdAt }), "room-join");
     return res.json({ ok: true, roomCode, members });
