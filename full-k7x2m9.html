@@ -1616,8 +1616,10 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 var FULL=false;
+var db=null;
 var PAID_BLOCKS=[];
 var PAID_BUNDLE=false;
 var PAID_DISTANCE=false;
@@ -1722,6 +1724,7 @@ if(ROOM_TRANSFER_QUERY_TOKEN)showRoomLoading("Переносим вход в к�
 var authP=Promise.reject(new Error("nofirebase")); authP.catch(function(){});
 try{if(typeof firebase!=="undefined"){
   firebase.initializeApp(FB_CFG);
+  if(firebase.firestore)db=firebase.firestore();
   /* Сначала восстанавливаем подтверждённую комнату, и только потом создаём анонимную сессию. */
   authP=firebase.auth().setPersistence(firebase.auth.Auth.Persistence.LOCAL).then(async function(){
     if(ROOM_TRANSFER_QUERY_TOKEN){
