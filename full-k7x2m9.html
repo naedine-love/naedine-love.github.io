@@ -2808,7 +2808,7 @@ authP.then(async function(){
   renderResults=function(){
     if(MODE==="room"&&!COUPLE_STATE){
       var box=el("reslist");if(box)box.innerHTML='<p class="couple-loading">Загружаем сохранённые ответы…</p>';
-      syncCoupleData(false).then(function(){if(COUPLE_STATE)originalRenderResults();else setTimeout(function(){if(blk===17)renderResults()},900)});
+      syncCoupleData(false).then(function(){if(COUPLE_STATE)originalRenderResults();else setTimeout(function(){if(blk===19)renderResults()},900)});
       return;
     }
     if(MODE==="room"&&COUPLE_STATE&&Array.isArray(COUPLE_STATE.history)){
