@@ -51,6 +51,22 @@ try {
   console.error("Firebase Admin initialization failed:", error.message);
 }
 
+// Safe Firebase project diagnostics: never expose credentials or private keys.
+app.get("/health/firebase", (_req, res) => {
+  let credentialProjectId = "";
+  try {
+    const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+    if (raw) credentialProjectId = String(JSON.parse(raw).project_id || "");
+  } catch (_error) {}
+  return res.json({
+    ok: true,
+    firebaseReady,
+    configuredProjectId: String(process.env.FIREBASE_PROJECT_ID || ""),
+    credentialProjectId,
+    projectIdsMatch: !!credentialProjectId && credentialProjectId === String(process.env.FIREBASE_PROJECT_ID || credentialProjectId)
+  });
+});
+
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || "@zhenazekaa";
 const TELEGRAM_BRIDGE_SECRET = process.env.TELEGRAM_BRIDGE_SECRET || "";
