@@ -1624,8 +1624,11 @@ var PAID_DISTANCE=false;
 var BLOCKS=[1,2,3,4,5,6,7], CHANNEL_URL="https://t.me/zhenazekaa";
 var ACCESS_API_URL="https://naedine-telegram-access.onrender.com";
 var ROOM_API_URL="https://bbah6qt4vvkh3h5nls27.containers.yandexcloud.net";
-/* Warm both APIs in the background so free/serverless cold starts do not delay room actions. */
-(function(){[ROOM_API_URL,ACCESS_API_URL].forEach(function(url){try{fetch(url+"/health",{method:"GET",cache:"no-store",mode:"cors"}).catch(function(){});}catch(e){}})})();
+/* Warm the actual YDB connection and wake the Telegram bridge before the first user action. */
+(function(){
+  try{fetch(ROOM_API_URL+"/warmup",{method:"GET",cache:"no-store",mode:"cors"}).catch(function(){});}catch(e){}
+  try{fetch(ACCESS_API_URL+"/health",{method:"GET",cache:"no-store",mode:"cors"}).catch(function(){});}catch(e){}
+})();
 var roomPollTimer=null;
 var pendingProtectedBlock=3;
 var TITLES={"1":"1. Узнаём друг друга ближе","2":"2. Вкусы и любимое","3":"3. Наш общий быт","4":"4. Впечатления и планы","5":"5. Учимся понимать друг друга","6":"6. Нежность и близость","7":"7. Интимная жизнь (18+)","8":"8. Ожидания от отношений","9":"9. Границы и личное пространство","10":"10. Семья, друзья и окружение","11":"11. Деньги и будущее","12":"12. Поддержка и кризисы","13":"13. Доверие и безопасность","14":"14. Благодарность и традиции","15":"15. За закрытой дверью (18+)","16":"16. На расстоянии","17":"17. Сквозь стены","18":"Наши договорённости","19":"Все ответы"};
@@ -1748,7 +1751,11 @@ function applyTelegramAccess(data){
   try{localStorage.setItem("kp_cached_protected_questions",JSON.stringify(blocks))}catch(e){}
   if([3,4,5,6,7].some(function(n){return !Array.isArray(B[n])||B[n].length===0}))throw new Error("protected_questions_missing");
   FULL=true;BLOCKS=[1,2,3,4,5,6,7];
-  try{localStorage.setItem("kp_full_access","1")}catch(e){}
+  try{
+    localStorage.setItem("kp_full_access","1");
+    localStorage.setItem("kp_full_access_checked_at",String(Date.now()));
+    localStorage.setItem("kp_full_access_room",ROOM&&ROOM.id||"");
+  }catch(e){}
   updateOverview();chips();
   if(ROOM&&MODE==="room")syncCoupleData(false);
 }
@@ -1815,7 +1822,7 @@ function telegramApi(path,telegramData){
   }).then(function(token){
     var payload=Object.assign({},telegramData||{},{deviceKey:deviceAccessKey()});
     var apiBase=path==="/api/telegram/access"?ROOM_API_URL:ACCESS_API_URL;
-    var headers={"Content-Type":"application/json"};if(path==="/api/telegram/access"){headers["X-Firebase-ID-Token"]=token}else{headers.Authorization="Bearer "+token}return fetch(apiBase+path,{method:"POST",headers:headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+    var headers={"Content-Type":"application/json"};if(path==="/api/telegram/access"){headers["X-Firebase-ID-Token"]=token}else{headers.Authorization="Bearer "+token}return fetch(apiBase+path,{method:"POST",headers:headers,body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
   }).then(function(response){return response.text().then(function(raw){
     var data={};try{data=raw?JSON.parse(raw):{}}catch(parseError){}
     if(!response.ok){
@@ -1898,7 +1905,12 @@ function pollTelegramStatus(sessionId,attempt){
 function revokeUnverifiedTelegramAccess(){
   FULL=false;BLOCKS=[1,2,3,4,5,6,7];
   [3,4,5,6,7].forEach(function(n){B[n]=[]});
-  try{localStorage.removeItem("kp_cached_protected_questions");localStorage.removeItem("kp_full_access")}catch(e){}
+  try{
+    localStorage.removeItem("kp_cached_protected_questions");
+    localStorage.removeItem("kp_full_access");
+    localStorage.removeItem("kp_full_access_checked_at");
+    localStorage.removeItem("kp_full_access_room");
+  }catch(e){}
   updateOverview();chips();
 }
 function restoreTelegramAccess(){
@@ -1906,8 +1918,18 @@ function restoreTelegramAccess(){
   if(!ROOM||MODE!=="room")return Promise.resolve(null);
   /* Проверяем право доступа именно для текущей комнаты и Firebase UID. */
   return telegramApi("/api/telegram/access",{roomCode:ROOM.id}).then(applyTelegramAccess).catch(function(error){
-    /* Fail closed: if the live Telegram check fails, never keep previously unlocked blocks visible. */
-    revokeUnverifiedTelegramAccess();
+    var denied=!!(error&&(error.httpStatus===403||
+      error.code==="telegram_not_linked"||error.code==="not_subscribed"||error.code==="not_room_member"));
+    var checkedAt=0,checkedRoom="";
+    try{
+      checkedAt=Number(localStorage.getItem("kp_full_access_checked_at")||0);
+      checkedRoom=String(localStorage.getItem("kp_full_access_room")||"");
+    }catch(e){}
+    /* Keep a just-verified grant briefly on network errors, but never across rooms
+       and never after an explicit Telegram denial. This avoids locking subscribers
+       because a transient bridge timeout while keeping revocation bounded. */
+    var recentSameRoom=!denied&&checkedRoom===ROOM.id&&checkedAt>0&&Date.now()-checkedAt>=0&&Date.now()-checkedAt<=120000;
+    if(!recentSameRoom)revokeUnverifiedTelegramAccess();
     if(ROOM&&MODE==="room"){
       var status=el("roomAccessStatus");
       if(status){status.hidden=true;status.textContent="";}
@@ -2570,7 +2592,7 @@ function roomApi(path,payload){
 function coupleApi(path,payload){
   return authP.then(function(){
     if(!firebase||!firebase.auth().currentUser)throw new Error("auth_required");
-    return firebase.auth().currentUser.getIdToken(true);
+    return firebase.auth().currentUser.getIdToken();
   }).then(function(token){
     return fetch(ROOM_API_URL+path,{method:"POST",headers:{"Content-Type":"application/json","X-Firebase-ID-Token":token},body:JSON.stringify(payload||{})});
   }).then(function(response){return response.json().then(function(data){
