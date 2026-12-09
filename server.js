@@ -431,11 +431,13 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       const match = callbackData.match(/^check_([A-Za-z0-9_-]{20,40})$/);
       const chatId = query.message && query.message.chat && query.message.chat.id;
       const telegramUser = query.from;
-      await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/answerCallbackQuery", {
+      // Best-effort spinner acknowledgement must not block subscription verification.
+      fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/answerCallbackQuery", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ callback_query_id: query.id, text: "Проверяю подписку…" })
-      });
+        body: JSON.stringify({ callback_query_id: query.id, text: "Проверяю подписку…" }),
+        signal: AbortSignal.timeout(2500)
+      }).catch(error => console.warn("Telegram callback acknowledgement failed:", error.message));
       if (!match || !chatId || !telegramUser) return;
       const nonce = match[1];
       const ref = admin.firestore().collection("telegramLoginSessions").doc(nonce);
@@ -452,7 +454,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       await grantAccess(snap.data().uid, telegramUser);
       await grantDeviceAccess(snap.data().deviceKeyHash, telegramUser, snap.data().uid);
       await ref.set({ status: "verified", telegramId: String(telegramUser.id), verifiedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
-      await sendBotPhoto(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
+      await sendBotMessage(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
       return;
     }
 
@@ -502,7 +504,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
     }
     await grantAccess(snap.data().uid, from);
     await ref.set({ status: "verified", telegramId: String(from.id), verifiedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
-    await sendBotPhoto(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
+    await sendBotMessage(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
   } catch (error) {
     console.error("Telegram webhook error:", error.message);
   }
@@ -1471,8 +1473,11 @@ app.post("/api/room-transfer/redeem", async (req, res) => {
   }
 });
 
-async function configureWebhook() {
-  if (!BOT_TOKEN) return;
+async function configureWebhook(attempt = 0) {
+  if (!BOT_TOKEN || !WEBHOOK_URL) {
+    console.error("Telegram webhook not configured: bot token or backend URL is missing");
+    return false;
+  }
   try {
     const response = await fetch("https://api.telegram.org/bot" + BOT_TOKEN + "/setWebhook", {
       method: "POST",
@@ -1481,16 +1486,29 @@ async function configureWebhook() {
         url: WEBHOOK_URL,
         secret_token: WEBHOOK_KEY,
         allowed_updates: ["message", "callback_query", "chat_member"]
-      })
+      }),
+      signal: AbortSignal.timeout(10000)
     });
-    const result = await response.json();
-    if (!result.ok) console.error("Telegram setWebhook failed:", result.description || "unknown error");
-    else console.log("Telegram webhook configured");
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.ok !== true) {
+      const error = new Error(String(result.description || "Telegram setWebhook HTTP " + response.status));
+      error.retryable = response.status === 429 || response.status >= 500;
+      throw error;
+    }
+    console.log("Telegram webhook configured" + (attempt ? " after retry " + attempt : ""));
+    return true;
   } catch (error) {
+    const retryable = error.retryable === true || /fetch failed|timeout|network|ECONN|EAI_AGAIN/i.test(String(error && error.message || ""));
     console.error("Telegram webhook setup failed:", error.message);
+    if (retryable && attempt < 5) {
+      const delayMs = [3000, 8000, 15000, 30000, 60000][attempt];
+      const timer = setTimeout(() => configureWebhook(attempt + 1), delayMs);
+      if (timer && typeof timer.unref === "function") timer.unref();
+    }
+    return false;
   }
 }
 app.listen(process.env.PORT || 10000, "0.0.0.0", () => {
   console.log("Naedine Telegram access API started");
-  configureWebhook();
+  configureWebhook(0);
 });
