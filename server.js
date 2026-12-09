@@ -131,7 +131,9 @@ async function getMembership(telegramId, options = {}) {
     method: "POST",
     headers: { "content-type": "application/json", "x-naedine-bridge-secret": TELEGRAM_BRIDGE_SECRET },
     body: JSON.stringify({ telegramId: id }),
-    signal: AbortSignal.timeout(8000)
+    // The bridge itself allows Telegram up to 8 seconds; keep this outer
+    // deadline longer so Yandex does not abort the request at the same moment.
+    signal: AbortSignal.timeout(14000)
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || result.ok !== true || typeof result.subscribed !== "boolean") {
@@ -593,6 +595,18 @@ app.get("/api/network/diagnostics", async (_req, res) => {
   res.json({ ok: true, tests });
 });
 
+/* Lightweight warm-up: establish the YDB driver and schema without running write probes. */
+app.get("/warmup", async (_req, res) => {
+  const startedAt = Date.now();
+  try {
+    await ydbStore.ping();
+    return res.json({ ok: true, ydbConnected: true, durationMs: Date.now() - startedAt });
+  } catch (error) {
+    console.warn("YDB warm-up failed:", String(error && error.code || error && error.message || "unknown"));
+    return res.status(503).json({ ok: false, ydbConnected: false, durationMs: Date.now() - startedAt });
+  }
+});
+
 app.get("/health/ydb", async (_req, res) => {
   if (!ydbStore.isConfigured()) {
     return res.status(503).json({ ok: false, ydbConfigured: false, ydbConnected: false, ydbTransactions: false, ydbRollback: false });
@@ -795,7 +809,9 @@ app.post("/api/telegram/access", async (req, res) => {
 
     // Keep a direct grant only for a member whose own Telegram account is
     // currently subscribed. The other room member receives a room-scoped grant.
-    for(const uid of members){
+    // Update both room members concurrently; these independent YDB writes
+    // should not add two sequential round-trips to every room access check.
+    await Promise.all(members.map(async uid=>{
       const check=byUid.get(uid)||{subscribed:false};
       if(check.subscribed){
         await putTelegramEntitlement(uid, {
@@ -811,7 +827,7 @@ app.post("/api/telegram/access", async (req, res) => {
         if(previous&&(!previous.sharedFromRoom||previous.sharedFromRoom===roomCode||uid===user.uid))
           await deleteTelegramEntitlement(uid);
       }
-    }
+    }));
 
     if(!hasRoomAccess){
       if(deviceKeyHash) await ydbStore.deleteRecord("deviceEntitlements",deviceKeyHash).catch(()=>{});
