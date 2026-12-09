@@ -35,10 +35,12 @@ if (process.env.PAYMENTS_ENABLED !== "true") {
 }
 
 let firebaseReady = false;
+let firebaseProjectId = process.env.FIREBASE_PROJECT_ID || "";
 try {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (raw) {
     const serviceAccount = JSON.parse(raw);
+    firebaseProjectId = process.env.FIREBASE_PROJECT_ID || serviceAccount.project_id || "";
     admin.initializeApp({
       credential: cert(serviceAccount),
       projectId: process.env.FIREBASE_PROJECT_ID || serviceAccount.project_id
@@ -87,7 +89,8 @@ async function firebaseUser(req, res) {
     return null;
   }
   try { return await admin.auth().verifyIdToken(match[1]); }
-  catch {
+  catch (error) {
+    console.error("Firebase ID token verification failed:", { code: error && error.code || "unknown", message: error && error.message || "unknown", adminProjectId: firebaseProjectId });
     sendError(res, 401, "invalid_firebase_token", "Сессия игры устарела. Обновите страницу.");
     return null;
   }
@@ -350,7 +353,7 @@ app.get("/api/admin/stats", adminAuthorized, async (req, res) => {
 
 
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, firebaseConfigured: firebaseReady, telegramConfigured: !!BOT_TOKEN, questionsConfigured: !!questions });
+  res.json({ ok: true, firebaseConfigured: firebaseReady, firebaseProjectId, telegramConfigured: !!BOT_TOKEN, questionsConfigured: !!questions });
 });
 
 /* Сайт создаёт короткоживущую сессию и получает deep-link бота. */
