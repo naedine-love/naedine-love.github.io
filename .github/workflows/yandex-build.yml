@@ -164,10 +164,14 @@ jobs:
           if not revision.get("serviceAccountId"):
               raise SystemExit("Active revision has no runtime service account; refusing to deploy.")
 
+          resources = dict(revision["resources"])
+          # Give Node, Firebase Admin and YDB enough memory headroom; keep scale-to-zero.
+          resources["memory"] = 536870912  # 512 MiB
+
           request = {
               "containerId": container_id,
               "description": "GitHub Actions deploy " + commit_sha[:12],
-              "resources": revision["resources"],
+              "resources": resources,
               "imageSpec": image_spec,
               "serviceAccountId": revision["serviceAccountId"],
           }
@@ -192,6 +196,8 @@ jobs:
           # Allow long-running checkpointed migration requests up to the
           # Serverless Containers maximum. The worker yields every 5 minutes.
           request["executionTimeout"] = "3600s"
+          request["concurrency"] = 4
+          print("Deploying Yandex backend with memory=512MiB and concurrency=4.")
 
           pathlib.Path(output_path).write_text(json.dumps(request))
           PY
