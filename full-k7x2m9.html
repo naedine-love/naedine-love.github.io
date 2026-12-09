@@ -2229,7 +2229,7 @@ function enterRoom(code,initialMembers){
   var previousRoom=sget("room"),cachedAccessRoom="",cachedAccessUid="";
   try{cachedAccessRoom=String(localStorage.getItem("kp_full_access_room")||"");cachedAccessUid=String(localStorage.getItem("kp_full_access_uid")||"")}catch(e){}
   /* Telegram access belongs to one room and one Firebase user; never carry a grant across either boundary. */
-  if((ROOM&&ROOM.id!==code)||(previousRoom&&previousRoom!==code)||(cachedAccessRoom&&cachedAccessRoom!==code)||(FULL&&cachedAccessUid!==String(UID||"")))
+  if((ROOM&&ROOM.id!==code)||(previousRoom&&previousRoom!==code)||(cachedAccessRoom&&(cachedAccessRoom!==code||cachedAccessUid!==String(UID||"")))||(FULL&&cachedAccessUid!==String(UID||"")))
     revokeUnverifiedTelegramAccess();
   if(previousRoom)migrateLegacyRoomData(previousRoom);
   if(ROOM&&ROOM.id!==code)writePresence(false);
