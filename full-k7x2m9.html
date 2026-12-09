@@ -1928,7 +1928,7 @@ function restoreTelegramAccess(){
     /* Keep a just-verified grant briefly on network errors, but never across rooms
        and never after an explicit Telegram denial. This avoids locking subscribers
        because a transient bridge timeout while keeping revocation bounded. */
-    var recentSameRoom=!denied&&checkedRoom===ROOM.id&&checkedAt>0&&Date.now()-checkedAt>=0&&Date.now()-checkedAt<=120000;
+    var recentSameRoom=!denied&&checkedRoom===ROOM.id&&checkedAt>0&&Date.now()-checkedAt>=0&&Date.now()-checkedAt<=30000;
     if(!recentSameRoom)revokeUnverifiedTelegramAccess();
     if(ROOM&&MODE==="room"){
       var status=el("roomAccessStatus");
