@@ -1008,6 +1008,9 @@ app.post("/api/room/create", async (req, res) => {
         const existing = await tx.getRecord("rooms", roomCode);
         if (existing) return;
         await tx.putRecord("rooms", roomCode, { members: [user.uid], created: createdAt });
+        await tx.putRecord("rooms/" + roomCode + "/migrationMeta", "couple-api-v1", {
+          status: "completed", version: 1, copiedDocuments: 1, completedAt: createdAt, source: "ydb-native"
+        });
         created = true;
       });
       logRoomCreate("room_create_ydb_transaction_ok", {
@@ -1022,6 +1025,7 @@ app.post("/api/room/create", async (req, res) => {
       return sendError(res, 503, "room_code_unavailable", "Не удалось создать код комнаты. Попробуйте ещё раз.", { request_id: requestId });
     }
 
+    roomMigrationComplete.add(roomCode);
     fireAndForgetRealtimeMirror(mirrorRoomRealtimeRoom(roomCode, { members: [user.uid], created: createdAt }), "room-create");
     logRoomCreate("room_create_success", { request_id: requestId, duration_ms: Date.now() - startedAt });
     return res.json({ ok: true, roomCode, members: [user.uid], request_id: requestId });
@@ -1061,6 +1065,8 @@ app.post("/api/room/join", async (req, res) => {
   }
   if (!ydbStore.isConfigured()) return sendError(res, 503, "ydb_not_configured", "Хранилище комнаты временно недоступно.");
   try {
+    const roomReady = await ensureRoomDataInYdb(roomCode);
+    if (!roomReady) return sendError(res, 404, "room_not_found", "Комната не найдена. Проверьте код приглашения.");
     let result = "not_found";
     let members = [];
     let createdAt = Date.now();
@@ -1079,6 +1085,10 @@ app.post("/api/room/join", async (req, res) => {
     if (result === "not_found") return sendError(res, 404, "room_not_found", "Комната не найдена. Проверьте код приглашения.");
     if (result === "full") return sendError(res, 409, "room_full", "В этой комнате уже двое.");
     if (result === "invalid") return sendError(res, 409, "invalid_room_members", "Состав комнаты некорректен. Попросите создать новое приглашение.");
+    await ydbStore.putRecord("rooms/" + roomCode + "/migrationMeta", "couple-api-v1", {
+      status: "completed", version: 1, completedAt: Date.now(), source: "ydb-authoritative"
+    });
+    roomMigrationComplete.add(roomCode);
     fireAndForgetRealtimeMirror(mirrorRoomRealtimeRoom(roomCode, { members, created: createdAt }), "room-join");
     return res.json({ ok: true, roomCode, members });
   } catch (error) {
