@@ -3350,3 +3350,65 @@ answerGuess=async function(choice,button){
 #game .room-actions #roomShareAgain:active,
 #game .room-actions #roomRefresh:active{filter:brightness(.98)!important}
 </style>
+
+
+<style id="naedine-room-loading-banner-v1">
+#naedineRoomLoading{
+  position:fixed;z-index:99999;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;
+  transform:translateX(-50%) translateY(-10px);width:max-content;max-width:calc(100vw - 28px);
+  display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:11px 16px;
+  border:1px solid #E8CAD7;border-radius:16px;
+  background:linear-gradient(135deg,rgba(255,253,252,.98),rgba(247,229,237,.98));
+  color:#795568;box-shadow:0 8px 26px rgba(111,72,91,.16);
+  font:600 13px/1.35 Manrope,system-ui,sans-serif;
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .2s ease,transform .2s ease,visibility .2s;
+}
+#naedineRoomLoading.is-visible{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+#naedineRoomLoading .room-loading-spinner{
+  width:17px;height:17px;flex:0 0 17px;border:2px solid #E8CAD7;border-top-color:#A96F89;
+  border-radius:50%;animation:naedineRoomSpin .8s linear infinite;
+}
+@keyframes naedineRoomSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#naedineRoomLoading{transition:none}#naedineRoomLoading .room-loading-spinner{animation:none}}
+</style>
+<script id="naedine-room-loading-banner-v1">
+(function(){
+  if(window.__naedineRoomLoadingBannerBound)return;
+  window.__naedineRoomLoadingBannerBound=true;
+  var banner=document.createElement("div");
+  banner.id="naedineRoomLoading";banner.setAttribute("role","status");banner.setAttribute("aria-live","polite");
+  banner.innerHTML='<span class="room-loading-spinner" aria-hidden="true"></span><span>Загружаем комнату…</span>';
+  document.body.appendChild(banner);
+  var timer=null;
+  function show(){
+    if(timer){clearTimeout(timer);timer=null}
+    banner.classList.add("is-visible");
+  }
+  function hide(){
+    if(timer)clearTimeout(timer);
+    timer=setTimeout(function(){banner.classList.remove("is-visible");timer=null},180);
+  }
+  if(typeof window.joinRoomByCode==="function"){
+    var originalJoinRoomByCode=window.joinRoomByCode;
+    window.joinRoomByCode=async function(code){
+      if(!String(code||"").trim())return originalJoinRoomByCode.apply(this,arguments);
+      show();
+      try{return await originalJoinRoomByCode.apply(this,arguments)}
+      finally{hide()}
+    };
+  }
+  // Also cover the initial room-creation flow, before the room screen appears.
+  var createButton=document.getElementById("rcreate");
+  if(createButton){
+    createButton.addEventListener("click",function(){
+      show();
+      var observer=new MutationObserver(function(){
+        if(window.ROOM&&window.ROOM.id){observer.disconnect();hide()}
+      });
+      observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["style"]});
+      setTimeout(function(){observer.disconnect();hide()},15000);
+    },true);
+  }
+})();
+</script>
