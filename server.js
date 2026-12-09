@@ -933,6 +933,44 @@ function logRoomCreate(event, fields, isError) {
   else console.info(line);
 }
 
+/* Firestore is a realtime read mirror; YDB remains the source of truth.
+   This restores the old onSnapshot experience without losing migrated YDB data. */
+function mirrorRoomRealtimeRoom(roomCode, roomData) {
+  if (!firebaseReady) return Promise.resolve(false);
+  return admin.firestore().collection("rooms").doc(String(roomCode)).set(roomData || {}, { merge: true });
+}
+function mirrorRoomRealtimeRecord(roomCode, collectionName, documentId, data) {
+  if (!firebaseReady) return Promise.resolve(false);
+  return admin.firestore().collection("rooms").doc(String(roomCode))
+    .collection(String(collectionName)).doc(String(documentId)).set(data || {}, { merge: true });
+}
+function mirrorRoomRealtimeState(roomCode, room, state) {
+  if (!firebaseReady) return Promise.resolve(false);
+  const firestore = admin.firestore();
+  const batch = firestore.batch();
+  const roomRef = firestore.collection("rooms").doc(String(roomCode));
+  batch.set(roomRef, {
+    members: Array.isArray(room && room.members) ? room.members : [],
+    created: Number(room && room.created) || Date.now()
+  }, { merge: true });
+  for (const collectionName of ["presence", "progress", "done"]) {
+    const records = Array.isArray(state && state[collectionName]) ? state[collectionName] : [];
+    for (const record of records) {
+      const id = String(record && record.id || "");
+      if (!id) continue;
+      const data = Object.assign({}, record);
+      delete data.id;
+      batch.set(roomRef.collection(collectionName).doc(id), data, { merge: true });
+    }
+  }
+  return batch.commit();
+}
+function fireAndForgetRealtimeMirror(promise, label) {
+  Promise.resolve(promise).catch(error => {
+    console.warn("Firestore realtime mirror failed:", label, String(error && error.message || error));
+  });
+}
+
 app.post("/api/room/create", async (req, res) => {
   const requestId = crypto.randomUUID();
   const startedAt = Date.now();
@@ -954,6 +992,7 @@ app.post("/api/room/create", async (req, res) => {
 
     let roomCode = "";
     let created = false;
+    const createdAt = Date.now();
     for (let attempt = 0; attempt < 8 && !created; attempt += 1) {
       roomCode = generateRoomCode();
       logRoomCreate("room_create_ydb_transaction_start", { request_id: requestId, attempt: attempt + 1 });
@@ -961,7 +1000,7 @@ app.post("/api/room/create", async (req, res) => {
       await ydbStore.runTransaction(async tx => {
         const existing = await tx.getRecord("rooms", roomCode);
         if (existing) return;
-        await tx.putRecord("rooms", roomCode, { members: [user.uid], created: Date.now() });
+        await tx.putRecord("rooms", roomCode, { members: [user.uid], created: createdAt });
         created = true;
       });
       logRoomCreate("room_create_ydb_transaction_ok", {
@@ -976,6 +1015,7 @@ app.post("/api/room/create", async (req, res) => {
       return sendError(res, 503, "room_code_unavailable", "Не удалось создать код комнаты. Попробуйте ещё раз.", { request_id: requestId });
     }
 
+    fireAndForgetRealtimeMirror(mirrorRoomRealtimeRoom(roomCode, { members: [user.uid], created: createdAt }), "room-create");
     logRoomCreate("room_create_success", { request_id: requestId, duration_ms: Date.now() - startedAt });
     return res.json({ ok: true, roomCode, members: [user.uid], request_id: requestId });
   } catch (error) {
@@ -1016,10 +1056,12 @@ app.post("/api/room/join", async (req, res) => {
   try {
     let result = "not_found";
     let members = [];
+    let createdAt = Date.now();
     await ydbStore.runTransaction(async tx => {
       const room = await tx.getRecord("rooms", roomCode);
       if (!room) return;
       members = Array.isArray(room.members) ? room.members.map(String) : [];
+      createdAt = Number(room.created) || createdAt;
       if (members.includes(user.uid)) { result = "joined"; return; }
       if (members.length >= 2) { result = "full"; return; }
       if (members.length !== 1 || !members[0]) { result = "invalid"; return; }
@@ -1030,6 +1072,7 @@ app.post("/api/room/join", async (req, res) => {
     if (result === "not_found") return sendError(res, 404, "room_not_found", "Комната не найдена. Проверьте код приглашения.");
     if (result === "full") return sendError(res, 409, "room_full", "В этой комнате уже двое.");
     if (result === "invalid") return sendError(res, 409, "invalid_room_members", "Состав комнаты некорректен. Попросите создать новое приглашение.");
+    fireAndForgetRealtimeMirror(mirrorRoomRealtimeRoom(roomCode, { members, created: createdAt }), "room-join");
     return res.json({ ok: true, roomCode, members });
   } catch (error) {
     console.error("YDB room join failed:", error.message);
@@ -1535,12 +1578,14 @@ app.post("/api/room/state", async (req, res) => {
       ctx.roomRef.collection("progress").get(),
       ctx.roomRef.collection("done").get()
     ]);
-    return res.json({
+    const state = {
       ok: true, roomCode: ctx.roomCode, members: ctx.members,
       presence: presence.docs.map(d => ({ id: d.id, ...(d.data() || {}) })),
       progress: progress.docs.map(d => ({ id: d.id, ...(d.data() || {}) })),
       done: done.docs.map(d => ({ id: d.id, ...(d.data() || {}) }))
-    });
+    };
+    fireAndForgetRealtimeMirror(mirrorRoomRealtimeState(ctx.roomCode, ctx.room, state), "room-state");
+    return res.json(state);
   } catch (error) {
     console.error("Room state failed:", error.message);
     return sendError(res, 503, "room_state_failed", "Не удалось обновить состояние комнаты.");
@@ -1554,11 +1599,13 @@ app.post("/api/room/presence", async (req, res) => {
   try {
     const now = Date.now();
     const block = Math.min(17, Math.max(1, Number(req.body && req.body.block) || 1));
-    await ctx.roomRef.collection("presence").doc(ctx.user.uid).set({
+    const record = {
       uid: ctx.user.uid, active: req.body && req.body.active === true,
       lastSeen: now, typing: req.body && req.body.active === true && req.body.typing === true,
       typingBlock: block, typingAt: now
-    }, { merge: true });
+    };
+    await ctx.roomRef.collection("presence").doc(ctx.user.uid).set(record, { merge: true });
+    fireAndForgetRealtimeMirror(mirrorRoomRealtimeRecord(ctx.roomCode, "presence", ctx.user.uid, record), "presence");
     return res.json({ ok: true });
   } catch (error) {
     console.error("Room presence write failed:", error.message);
@@ -1578,9 +1625,9 @@ app.post("/api/room/progress", async (req, res) => {
     }
     const done = await ctx.roomRef.collection("done").doc(block + "_" + ctx.user.uid).get();
     if (done.exists) return res.json({ ok: true, unchanged: true });
-    await ctx.roomRef.collection("progress").doc(block + "_" + ctx.user.uid).set({
-      uid: ctx.user.uid, block, count, updated: Date.now()
-    }, { merge: true });
+    const record = { uid: ctx.user.uid, block, count, updated: Date.now() };
+    await ctx.roomRef.collection("progress").doc(block + "_" + ctx.user.uid).set(record, { merge: true });
+    fireAndForgetRealtimeMirror(mirrorRoomRealtimeRecord(ctx.roomCode, "progress", block + "_" + ctx.user.uid, record), "progress");
     return res.json({ ok: true });
   } catch (error) {
     console.error("Room progress write failed:", error.message);
@@ -1673,6 +1720,14 @@ app.post("/api/room/finish", async (req, res) => {
       await tx.set(doneRef, { uid: ctx.user.uid, block, name, ts: now });
       return true;
     });
+    if (completed) {
+      fireAndForgetRealtimeMirror(mirrorRoomRealtimeRecord(ctx.roomCode, "progress", documentId, {
+        uid: ctx.user.uid, block, count, updated: now
+      }), "finish-progress");
+      fireAndForgetRealtimeMirror(mirrorRoomRealtimeRecord(ctx.roomCode, "done", documentId, {
+        uid: ctx.user.uid, block, name, ts: now
+      }), "finish-done");
+    }
     return res.json({ ok: true, alreadyFinished: !completed });
   } catch (error) {
     console.error("Room finish failed:", error.message);
