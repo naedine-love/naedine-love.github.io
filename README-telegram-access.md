@@ -1,6 +1,6 @@
 # Наедине — Telegram access API
 
-Render web service for verifying Telegram channel membership before returning protected blocks 3–7.
+Render web service for verifying Telegram channel membership before returning protected blocks 3–17.
 
 ## Required environment variables
 
@@ -12,7 +12,7 @@ Render web service for verifying Telegram channel membership before returning pr
 
 The bot must be an administrator of @zhenazekaa. Configure the Telegram Login Widget domain with @BotFather for `naedine-love.github.io` using `/setdomain`.
 
-The API verifies Firebase ID tokens, validates Telegram Login Widget HMAC data, calls getChatMember on every access check, stores the Telegram binding privately, and grants/removes a server-only Firestore entitlement. Protected questions are loaded from the private Render environment variable, not from the public repository or site HTML.
+The API verifies Firebase ID tokens, validates Telegram Login Widget HMAC data, calls getChatMember on every access check, stores the Telegram binding privately, and grants/removes a server-only Firestore entitlement. Blocks 1–2 remain free; blocks 3–17 require an active channel subscription. Protected questions are loaded from the private Render environment variable, not from the public repository or site HTML.
 
 ## Endpoints
 
