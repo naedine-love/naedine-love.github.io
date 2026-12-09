@@ -2058,34 +2058,42 @@ function listenRoom(){
   if(db&&typeof db.collection==="function"&&ROOM){
     try{
       var ref=db.collection("rooms").doc(ROOM.id);
+      var realtimeSubcollectionsAttached=false;
+      function attachRealtimeSubcollections(){
+        if(realtimeSubcollectionsAttached||!ROOM||ROOM.id!==listeningRoomCode)return;
+        realtimeSubcollectionsAttached=true;
+        unsubs.push(ref.collection("presence").onSnapshot(function(snap){
+          if(!ROOM||ROOM.id!==listeningRoomCode)return;
+          PRES={};snap.forEach(function(doc){var data=doc.data();if(data&&data.uid)PRES[data.uid]=data});
+          updatePartnerPresence();
+        },onErr));
+        unsubs.push(ref.collection("progress").onSnapshot(function(snap){
+          if(!ROOM||ROOM.id!==listeningRoomCode)return;
+          PRG={};snap.forEach(function(doc){
+            var data=doc.data();if(!data||data.block<1||data.block>17)return;
+            var row=PRG[data.block]||(PRG[data.block]={me:0,partner:0});
+            if(data.uid===UID)row.me=Number(data.count)||0;else row.partner=Number(data.count)||0;
+          });
+          updateLiveTally();if(el("blockRoom").style.display!=="none")chips();
+        },onErr));
+        unsubs.push(ref.collection("done").onSnapshot(function(snap){
+          if(!ROOM||ROOM.id!==listeningRoomCode)return;
+          DN={};snap.forEach(function(doc){
+            var data=doc.data();if(!data||data.block<1||data.block>17)return;
+            var row=DN[data.block]||(DN[data.block]={me:false,partner:false,pname:""});
+            if(data.uid===UID)row.me=true;else{row.partner=true;row.pname=data.name||""}
+          });
+          afterSync();
+        },onErr));
+      }
+      /* Wait for the mirrored room document before subscribing to member-only
+         subcollections; Firestore rules need the current members list to exist. */
       unsubs.push(ref.onSnapshot(function(doc){
         if(!ROOM||ROOM.id!==listeningRoomCode||!doc.exists)return;
         var data=doc.data()||{};
         ROOM.members=Array.isArray(data.members)?data.members:[];
         afterSync();
-      },onErr));
-      unsubs.push(ref.collection("presence").onSnapshot(function(snap){
-        if(!ROOM||ROOM.id!==listeningRoomCode)return;
-        PRES={};snap.forEach(function(doc){var data=doc.data();if(data&&data.uid)PRES[data.uid]=data});
-        updatePartnerPresence();
-      },onErr));
-      unsubs.push(ref.collection("progress").onSnapshot(function(snap){
-        if(!ROOM||ROOM.id!==listeningRoomCode)return;
-        PRG={};snap.forEach(function(doc){
-          var data=doc.data();if(!data||data.block<1||data.block>17)return;
-          var row=PRG[data.block]||(PRG[data.block]={me:0,partner:0});
-          if(data.uid===UID)row.me=Number(data.count)||0;else row.partner=Number(data.count)||0;
-        });
-        updateLiveTally();if(el("blockRoom").style.display!=="none")chips();
-      },onErr));
-      unsubs.push(ref.collection("done").onSnapshot(function(snap){
-        if(!ROOM||ROOM.id!==listeningRoomCode)return;
-        DN={};snap.forEach(function(doc){
-          var data=doc.data();if(!data||data.block<1||data.block>17)return;
-          var row=DN[data.block]||(DN[data.block]={me:false,partner:false,pname:""});
-          if(data.uid===UID)row.me=true;else{row.partner=true;row.pname=data.name||""}
-        });
-        afterSync();
+        if(ROOM.members.indexOf(UID)>=0)attachRealtimeSubcollections();
       },onErr));
     }catch(error){onErr(error)}
   }
