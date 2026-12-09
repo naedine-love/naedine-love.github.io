@@ -43,13 +43,22 @@ service cloud.firestore {
         || (block == 17 && docId == '17_' + uid);
     }
 
-    // Blocks 1–2 are free. Every block from 3 through 17 requires an active Telegram subscription.
-    function canUseBlock(block) {
-      return block <= 2 || hasTelegramAccess();
+    // A Telegram subscription by either room participant unlocks the protected blocks for both.
+    function hasTelegramAccessForRoom(roomId) {
+      let members = roomData(roomId).members;
+      return members is list
+        && members.size() >= 1
+        && (hasTelegramAccessFor(members[0])
+          || (members.size() == 2 && hasTelegramAccessFor(members[1])));
     }
 
-    function canReadBlockForBoth(block, ownerUid) {
-      return block <= 2 || (hasTelegramAccess() && hasTelegramAccessFor(ownerUid));
+    // Blocks 1–2 are free. Every block from 3 through 17 requires room subscription access.
+    function canUseBlock(roomId, block) {
+      return block <= 2 || hasTelegramAccessForRoom(roomId);
+    }
+
+    function canReadBlockForBoth(roomId, block) {
+      return block <= 2 || hasTelegramAccessForRoom(roomId);
     }
 
     function finished(roomId, blockKey, uid) {
@@ -117,7 +126,7 @@ service cloud.firestore {
         // The owner can read their own answer. The partner can read it only
         // after BOTH players have written their completion record for this block.
         allow get: if isMember(roomId)
-          && canReadBlockForBoth(resource.data.block, resource.data.uid)
+          && canReadBlockForBoth(roomId, resource.data.block)
           && (
             request.auth.uid == resource.data.uid
             || (
@@ -136,7 +145,7 @@ service cloud.firestore {
           && request.resource.data.block is int
           && request.resource.data.block >= 1
           && request.resource.data.block <= 17
-          && canUseBlock(request.resource.data.block)
+          && canUseBlock(roomId, request.resource.data.block)
           && validBlockId(answerId, request.resource.data.block, request.auth.uid)
           && request.resource.data.a is map
           && request.resource.data.ts is number
