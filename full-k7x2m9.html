@@ -1900,8 +1900,10 @@ function revokeUnverifiedTelegramAccess(){
   updateOverview();chips();
 }
 function restoreTelegramAccess(){
+  /* Access is room-scoped; skip the redundant empty-room check during app bootstrap. */
+  if(!ROOM||MODE!=="room")return Promise.resolve(null);
   /* Проверяем право доступа именно для текущей комнаты и Firebase UID. */
-  telegramApi("/api/telegram/access",{roomCode:ROOM&&ROOM.id||""}).then(applyTelegramAccess).catch(function(error){
+  return telegramApi("/api/telegram/access",{roomCode:ROOM.id}).then(applyTelegramAccess).catch(function(error){
     /* Fail closed: if the live Telegram check fails, never keep previously unlocked blocks visible. */
     revokeUnverifiedTelegramAccess();
     if(ROOM&&MODE==="room"){
@@ -2005,7 +2007,7 @@ function listenRoom(){
   }
   writePresence(true);refresh();
   presenceTimer=setInterval(function(){writePresence(true);updatePartnerPresence()},25000);
-  roomPollTimer=setInterval(refresh,4000);
+  roomPollTimer=setInterval(refresh,8000);
 }
 function afterSync(){
   updateLiveTally();updatePartnerPresence();
@@ -2145,7 +2147,7 @@ el("rcreate").onclick=async function(){
 async function joinRoomByCode(rawCode){
   saveName();var code=String(rawCode||"").trim().toUpperCase().replace(/\s+/g,"");
   if(!code){roomMsg("Введите код комнаты.");return false}
-  showRoomLoading("Подключаемся к комнате…","Проверяем код и подключаем второго участника");roomMsg("Подключаемся к комнате…");
+  showRoomLoading("Открываем комнату…","Проверяем ссылку и восстанавливаем ваши ответы");roomMsg("Подключаемся к комнате…");
   try{
     await withTimeout(authP,12000,"auth-timeout");
     if(!UID||!firebase.auth().currentUser||firebase.auth().currentUser.uid!==UID)throw new Error("Не удалось подтвердить аккаунт. Обновите страницу и откройте приглашение ещё раз.");
@@ -2577,8 +2579,8 @@ function coupleApi(path,payload){
 function startCoupleSync(){
   if(coupleSyncTimer){clearInterval(coupleSyncTimer);coupleSyncTimer=null}
   COUPLE_STATE=null;couplePanelOpen="";renderCoupleFeatures();
-  syncCoupleData(false);
-  refreshPaidAccess();
+  /* Let the room render first; optional couple panels and purchase access load just after entry. */
+  setTimeout(function(){if(ROOM&&MODE==="room"){syncCoupleData(false);refreshPaidAccess()}},900);
   coupleSyncTimer=setInterval(function(){syncCoupleData(true);refreshPaidAccess()},45000);
 }
 function syncCoupleData(announce){
@@ -3042,22 +3044,12 @@ el("suggestionForm").addEventListener("submit",function(e){
 })();
 authP.then(restoreTelegramAccess).catch(function(){});
 window.addEventListener("pagehide",function(){if(MODE==="room")writePresence(false)});
-/* После обновления всегда показываем главное меню.
-   Сохранённую комнату проверяем отдельно: она открывается только по нажатию кнопки возврата. */
-authP.then(async function(){
+/* A saved room is restored by the dedicated bootstrap below. Do not flash the lobby first. */
+authP.then(function(){
   var incomingRoom="";
   try{var incomingParams=new URLSearchParams(location.search);incomingRoom=incomingParams.get("r")||incomingParams.get("room")||incomingParams.get("return")||""}catch(e){}
-  /* Explicit invite links are handled once by the dedicated restore handler below. */
-  if(incomingRoom)return;
-  showLobby();
-  var savedRoom=sget("room");
-  if(!savedRoom)return;
-  try{
-    var state=await withTimeout(roomApi("/api/room/state",{roomCode:savedRoom}),15000,"room-state-timeout");
-    var members=Array.isArray(state.members)?state.members:[];
-    if(members.indexOf(UID)<0)el("controw").style.display="none";
-  }catch(e){console.warn("Saved YDB room check failed:",e);el("controw").style.display="none";}
-}).catch(function(){showLobby()});
+  if(!incomingRoom&&!sget("room"))showLobby();
+}).catch(function(){if(!sget("room"))showLobby()});
 
 // ===== Naedine reliability & requested UX fixes (v2026-11-26) =====
 (function(){
@@ -3187,8 +3179,28 @@ authP.then(async function(){
       return;
     }
     if(roomQuery){await originalInitialJoin(roomQuery);return}
-    if(activeRoomReload){await originalInitialJoin(activeRoomReload);return}
-    try{var flagged=sessionStorage.getItem("naedine_reload_room");if(flagged){sessionStorage.removeItem("naedine_reload_room");await originalInitialJoin(flagged)}}catch(e){}
+    /* Reload/swipe-to-refresh restores the existing member; it must never run invite-join. */
+    var savedRoom=sget("room"),flaggedRoom="";
+    try{flaggedRoom=sessionStorage.getItem("naedine_reload_room")||"";if(flaggedRoom)sessionStorage.removeItem("naedine_reload_room")}catch(e){}
+    var restoreCode=returnRoomQuery||flaggedRoom||savedRoom||activeRoomReload;
+    if(restoreCode){
+      restoreCode=String(restoreCode).trim().toUpperCase();
+      showRoomLoading("Возвращаемся в комнату…","Восстанавливаем вашу комнату и ответы");
+      try{
+        var state=await withTimeout(roomApi("/api/room/state",{roomCode:restoreCode}),15000,"room-state-timeout");
+        var members=Array.isArray(state.members)?state.members:[];
+        if(!UID||members.indexOf(UID)<0)throw new Error("room_access_denied");
+        enterRoom(restoreCode,members);
+        showBlockRoom();
+        window.scrollTo({top:0,behavior:"instant"});
+        roomMsg("");
+      }catch(restoreError){
+        console.error("Saved room restore failed:",restoreError);
+        showLobby();
+        if(restoreError&&restoreError.message==="room_access_denied")roomMsg("Нет доступа к сохранённой комнате. Откройте приглашение, чтобы подключиться снова.");
+        else roomMsg(errText(restoreError)||"Не удалось восстановить комнату. Попробуйте обновить страницу.");
+      }finally{hideRoomLoading()}
+    }
   }).catch(function(e){console.warn("Room return bootstrap failed:",e)});
   // Room code/share buttons stay available after modal has been dismissed.
   if(el("roomCodeModal")){var status=el("roomCodeStatus");if(status)status.setAttribute("aria-live","polite")}
