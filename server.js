@@ -1605,7 +1605,12 @@ app.post("/api/room/state", async (req, res) => {
       progress: progress.docs.map(d => ({ id: d.id, ...(d.data() || {}) })),
       done: done.docs.map(d => ({ id: d.id, ...(d.data() || {}) }))
     };
-    fireAndForgetRealtimeMirror(mirrorRoomRealtimeState(ctx.roomCode, ctx.room, state), "room-state");
+    try {
+      state.realtimeMirror = await mirrorRoomRealtimeState(ctx.roomCode, ctx.room, state) === true;
+    } catch (mirrorError) {
+      state.realtimeMirror = false;
+      console.warn("Firestore realtime state hydration failed:", String(mirrorError && mirrorError.message || mirrorError));
+    }
     return res.json(state);
   } catch (error) {
     console.error("Room state failed:", error.message);
