@@ -115,7 +115,7 @@ async function getMembership(telegramId, options = {}) {
       const updatedAt = Number(cached && cached.updatedAt || 0);
       const age = Date.now() - updatedAt;
       if (cached && typeof cached.subscribed === "boolean" &&
-          Number.isFinite(updatedAt) && age >= 0 && age <= 60 * 1000) {
+          Number.isFinite(updatedAt) && age >= 0 && age <= 15 * 1000) {
         return cached.subscribed;
       }
     } catch (cacheError) {
