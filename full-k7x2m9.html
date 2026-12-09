@@ -2131,7 +2131,7 @@ function chips(){
       progress.textContent=n===18?"Ваши общие правила":"Сохранённые ответы";
     }
     b.appendChild(top);b.appendChild(title);b.appendChild(desc);b.appendChild(status);b.appendChild(progress);
-    b.addEventListener("click",function(){if(lockedTelegram){pendingProtectedBlock=n;showPaywall();return}openBlock(n)});
+    b.addEventListener("click",function(){openBlock(n)});
     w.appendChild(b);
   });
 }
