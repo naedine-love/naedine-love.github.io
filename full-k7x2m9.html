@@ -1688,7 +1688,7 @@ var FB_CFG={apiKey:"AIzaSyCnLhxurSJ8s28GWYcjSjNe_pkgkiwTBrw",authDomain:"koloda-
 var blk=1, list=[], i=0, MODE=null, MEM={}, hideP={1:false,2:false};
 var UID=null, ROOM=null, DN={}, REV={}, FETCH={}, PRG={}, PRES={}, unsubs=[], finArmed=false, progressTimers={}, presenceTimer=null, typingTimer=null, isTyping=false;
 var COUPLE_STATE=null, coupleSyncTimer=null, couplePanelOpen="", coupleSyncBusy=false, coupleSyncAgain=false;
-var telegramAccessTimer=null, telegramAccessCheckPromise=null, telegramAccessCheckRoom="";
+var telegramAccessTimer=null, telegramAccessCheckPromise=null, telegramAccessCheckRoom="",telegramAccessCheckSeq=0;
 var coupleSurpriseIdeaId="";
 var el=function(id){return document.getElementById(id)};
 function showRoomLoading(title,hint){var overlay=el("roomLoading");if(!overlay)return;el("roomLoadingTitle").textContent=title||"Подключаемся к вашей комнате…";el("roomLoadingHint").textContent=hint||"Пожалуйста, подождите немного";overlay.hidden=false;document.body.style.overflow="hidden"}
@@ -1927,12 +1927,13 @@ function restoreTelegramAccess(){
   var requestedRoom=ROOM.id;
   if(telegramAccessCheckPromise&&telegramAccessCheckRoom===requestedRoom)return telegramAccessCheckPromise;
   telegramAccessCheckRoom=requestedRoom;
+  var requestSeq=++telegramAccessCheckSeq;
   var check=telegramApi("/api/telegram/access",{roomCode:requestedRoom}).then(function(data){
-    if(!ROOM||ROOM.id!==requestedRoom||MODE!=="room")return null;
+    if(requestSeq!==telegramAccessCheckSeq||!ROOM||ROOM.id!==requestedRoom||MODE!=="room")return null;
     applyTelegramAccess(data);
     return data;
   }).catch(function(error){
-    if(!ROOM||ROOM.id!==requestedRoom||MODE!=="room")return null;
+    if(requestSeq!==telegramAccessCheckSeq||!ROOM||ROOM.id!==requestedRoom||MODE!=="room")return null;
     var denied=!!(error&&(error.httpStatus===403||
       error.code==="telegram_not_linked"||error.code==="not_subscribed"||error.code==="not_room_member"));
     var checkedAt=0,checkedRoom="",checkedUid="";
@@ -2226,6 +2227,7 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!el("roomCo
 
 function enterRoom(code,initialMembers){
   PAID_BLOCKS=[];PAID_BUNDLE=false;PAID_DISTANCE=false;
+  telegramAccessCheckSeq++;
   var previousRoom=sget("room"),cachedAccessRoom="",cachedAccessUid="";
   try{cachedAccessRoom=String(localStorage.getItem("kp_full_access_room")||"");cachedAccessUid=String(localStorage.getItem("kp_full_access_uid")||"")}catch(e){}
   /* Telegram access belongs to one room and one Firebase user; never carry a grant across either boundary. */
