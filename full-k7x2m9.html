@@ -1688,6 +1688,7 @@ var FB_CFG={apiKey:"AIzaSyCnLhxurSJ8s28GWYcjSjNe_pkgkiwTBrw",authDomain:"koloda-
 var blk=1, list=[], i=0, MODE=null, MEM={}, hideP={1:false,2:false};
 var UID=null, ROOM=null, DN={}, REV={}, FETCH={}, PRG={}, PRES={}, unsubs=[], finArmed=false, progressTimers={}, presenceTimer=null, typingTimer=null, isTyping=false;
 var COUPLE_STATE=null, coupleSyncTimer=null, couplePanelOpen="", coupleSyncBusy=false, coupleSyncAgain=false;
+var telegramAccessTimer=null, telegramAccessCheckPromise=null, telegramAccessCheckRoom="";
 var coupleSurpriseIdeaId="";
 var el=function(id){return document.getElementById(id)};
 function showRoomLoading(title,hint){var overlay=el("roomLoading");if(!overlay)return;el("roomLoadingTitle").textContent=title||"Подключаемся к вашей комнате…";el("roomLoadingHint").textContent=hint||"Пожалуйста, подождите немного";overlay.hidden=false;document.body.style.overflow="hidden"}
@@ -1760,7 +1761,6 @@ function applyTelegramAccess(data){
     localStorage.setItem("kp_full_access_room",ROOM&&ROOM.id||"");
   }catch(e){}
   updateOverview();chips();
-  if(ROOM&&MODE==="room")syncCoupleData(false);
 }
 function applyPaidAccess(data){
   PAID_BLOCKS=Array.isArray(data&&data.ownedBlocks)?data.ownedBlocks.map(Number).filter(function(n){return n>=8&&n<=17}):[];
@@ -1922,8 +1922,15 @@ function revokeUnverifiedTelegramAccess(){
 function restoreTelegramAccess(){
   /* Access is room-scoped; skip the redundant empty-room check during app bootstrap. */
   if(!ROOM||MODE!=="room")return Promise.resolve(null);
-  /* Проверяем право доступа именно для текущей комнаты и Firebase UID. */
-  return telegramApi("/api/telegram/access",{roomCode:ROOM.id}).then(applyTelegramAccess).catch(function(error){
+  var requestedRoom=ROOM.id;
+  if(telegramAccessCheckPromise&&telegramAccessCheckRoom===requestedRoom)return telegramAccessCheckPromise;
+  telegramAccessCheckRoom=requestedRoom;
+  var check=telegramApi("/api/telegram/access",{roomCode:requestedRoom}).then(function(data){
+    if(!ROOM||ROOM.id!==requestedRoom||MODE!=="room")return null;
+    applyTelegramAccess(data);
+    return data;
+  }).catch(function(error){
+    if(!ROOM||ROOM.id!==requestedRoom||MODE!=="room")return null;
     var denied=!!(error&&(error.httpStatus===403||
       error.code==="telegram_not_linked"||error.code==="not_subscribed"||error.code==="not_room_member"));
     var checkedAt=0,checkedRoom="";
@@ -1934,16 +1941,22 @@ function restoreTelegramAccess(){
     /* Keep a just-verified grant briefly on network errors, but never across rooms
        and never after an explicit Telegram denial. This avoids locking subscribers
        because a transient bridge timeout while keeping revocation bounded. */
-    var recentSameRoom=!denied&&checkedRoom===ROOM.id&&checkedAt>0&&Date.now()-checkedAt>=0&&Date.now()-checkedAt<=30000;
+    var recentSameRoom=!denied&&checkedRoom===requestedRoom&&checkedAt>0&&Date.now()-checkedAt>=0&&Date.now()-checkedAt<=30000;
     if(!recentSameRoom)revokeUnverifiedTelegramAccess();
-    if(ROOM&&MODE==="room"){
-      var status=el("roomAccessStatus");
-      if(status){status.hidden=true;status.textContent="";}
-      var inline=el("rmsg2"),gameMsg=el("gmsg");
-      if(inline)inline.textContent="";
-      if(gameMsg)gameMsg.textContent="";
+    var status=el("roomAccessStatus");
+    if(status){status.hidden=true;status.textContent="";}
+    var inline=el("rmsg2"),gameMsg=el("gmsg");
+    if(inline)inline.textContent="";
+    if(gameMsg)gameMsg.textContent="";
+    return null;
+  }).finally(function(){
+    if(telegramAccessCheckPromise===check){
+      telegramAccessCheckPromise=null;
+      telegramAccessCheckRoom="";
     }
   });
+  telegramAccessCheckPromise=check;
+  return check;
 }
 function roomMsg(t){el("rmsg2").textContent=t;el("gmsg").textContent=t}
 function withTimeout(p,ms,tag){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(tag))},ms)})])}
@@ -2650,6 +2663,8 @@ function startCoupleSync(){
   /* Let the room render first; optional couple panels and purchase access load just after entry. */
   setTimeout(function(){if(ROOM&&MODE==="room"){syncCoupleData(false);refreshPaidAccess()}},900);
   coupleSyncTimer=setInterval(function(){syncCoupleData(true);refreshPaidAccess()},45000);
+  if(telegramAccessTimer)clearInterval(telegramAccessTimer);
+  telegramAccessTimer=setInterval(function(){restoreTelegramAccess()},15000);
 }
 function syncCoupleData(announce){
   if(!ROOM||MODE!=="room")return Promise.resolve(null);
@@ -2672,6 +2687,7 @@ function syncCoupleData(announce){
 }
 function stopCoupleSync(){
   if(coupleSyncTimer){clearInterval(coupleSyncTimer);coupleSyncTimer=null}
+  if(telegramAccessTimer){clearInterval(telegramAccessTimer);telegramAccessTimer=null}
   coupleSyncAgain=false;coupleSyncBusy=false;COUPLE_STATE=null;couplePanelOpen="";
 }
 function renderCoupleFeatures(){
