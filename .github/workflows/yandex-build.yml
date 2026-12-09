@@ -30,6 +30,7 @@ concurrency:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout migration branch
         uses: actions/checkout@v4
@@ -105,9 +106,9 @@ jobs:
           IMAGE_NAME: naedine-backend
         run: |
           IMAGE="cr.yandex/$REGISTRY_ID/$IMAGE_NAME"
-          docker build --pull -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:latest"
+          timeout 600s docker build --pull --progress=plain -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+          timeout 300s docker push "$IMAGE:$GITHUB_SHA"
+          timeout 300s docker push "$IMAGE:latest"
 
       - name: Deploy new revision while preserving current settings
         env:
