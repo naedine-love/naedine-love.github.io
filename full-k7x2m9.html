@@ -2007,7 +2007,7 @@ function listenRoom(){
   }
   writePresence(true);refresh();
   presenceTimer=setInterval(function(){writePresence(true);updatePartnerPresence()},25000);
-  roomPollTimer=setInterval(refresh,8000);
+  roomPollTimer=setInterval(refresh,4000);
 }
 function afterSync(){
   updateLiveTally();updatePartnerPresence();
