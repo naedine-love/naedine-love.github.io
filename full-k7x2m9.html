@@ -1616,7 +1616,14 @@ function startTelegramBotFlow(){
   var button=el("paywallUnlock"),note=el("paywallNote"),telegramWindow=null;
   /* Open a blank tab synchronously inside the user's tap; this preserves the room tab
      and avoids losing the pending verification session during app handoff. */
-  try{telegramWindow=window.open("about:blank","_blank")}catch(e){}
+  try{
+    telegramWindow=window.open("about:blank","_blank");
+    if(telegramWindow){
+      telegramWindow.document.open();
+      telegramWindow.document.write('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FFFFFF"><title>Наедине</title><style>*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#fff;font-family:Manrope,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#806274}body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}.wait{text-align:center;max-width:320px}.heart{font-size:30px;color:#bd879c;margin-bottom:14px}.brand{font-size:15px;font-weight:700;letter-spacing:.08em;color:#9a7487;margin-bottom:18px}.message{font-size:16px;font-weight:600;line-height:1.5}.hint{font-size:13px;color:#a18d98;margin-top:9px}.spinner{width:24px;height:24px;margin:22px auto 0;border:2px solid #f0e2e8;border-top-color:#bd879c;border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}</style></head><body><main class="wait"><div class="heart">♡</div><div class="brand">НАЕДИНЕ</div><div class="message">Подготавливаем переход в Telegram…</div><div class="hint">Пожалуйста, подождите пару секунд</div><div class="spinner" aria-label="Загрузка"></div></main></body></html>');
+      telegramWindow.document.close();
+    }
+  }catch(e){telegramWindow=null}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
   telegramApi("/api/telegram/start",{roomCode:ROOM&&ROOM.id||""}).then(function(data){
