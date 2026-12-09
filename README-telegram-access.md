@@ -12,11 +12,13 @@ Render web service for verifying Telegram channel membership before returning pr
 
 The bot must be an administrator of @zhenazekaa. Configure the Telegram Login Widget domain with @BotFather for `naedine-love.github.io` using `/setdomain`.
 
-The API verifies Firebase ID tokens, validates Telegram Login Widget HMAC data, calls getChatMember on every access check, stores the Telegram binding privately, and grants/removes a server-only Firestore entitlement. Blocks 1–2 remain free; blocks 3–17 require an active channel subscription. Protected questions are loaded from the private Render environment variable, not from the public repository or site HTML.
+The API verifies Firebase ID tokens, checks Telegram channel membership through the bot, stores the Telegram binding privately, and grants/removes server-only Firestore entitlements. Blocks 1–2 remain free; blocks 3–17 require an active channel subscription. A subscription by either room participant unlocks the protected blocks for both. The private Render question payload currently supplies blocks 3–7; prompts for blocks 8–17 are bundled with the static frontend, while access to those blocks is gated by the app and Firestore rules.
 
 ## Endpoints
 
 - `GET /health`
+- `POST /api/telegram/start` — creates a short-lived bot deep-link session.
+- `POST /api/telegram/status` — polls the user's bot verification session.
 - `POST /api/telegram/verify` — Authorization: Bearer Firebase ID token; JSON body `{ "telegram": { ...widget data } }`
 - `POST /api/telegram/access` — Authorization: Bearer Firebase ID token; rechecks the bound Telegram account's membership.
 
