@@ -355,18 +355,23 @@ app.get("/health", (_req, res) => {
 
 /* Сайт создаёт короткоживущую сессию и получает deep-link бота. */
 app.post("/api/telegram/start", async (req, res) => {
-  if (!requireConfig(res)) return;
-  const user = await firebaseUser(req, res);
-  if (!user) return;
-  const nonce = crypto.randomBytes(18).toString("base64url");
-  const deviceKey = String(req.body && req.body.deviceKey || "");
-  const deviceKeyHash = /^[a-f0-9]{64}$/i.test(deviceKey) ? sha256(deviceKey) : null;
-  const expiresAt = Date.now() + SESSION_TTL_MS;
-  await admin.firestore().collection("telegramLoginSessions").doc(nonce).set({
-    uid: user.uid, deviceKeyHash, status: "pending", createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    expiresAt
-  });
-  return res.json({ ok: true, sessionId: nonce, botUrl: "https://t.me/NaedineAccessBot?start=" + nonce });
+  try {
+    if (!requireConfig(res)) return;
+    const user = await firebaseUser(req, res);
+    if (!user) return;
+    const nonce = crypto.randomBytes(18).toString("base64url");
+    const deviceKey = String(req.body && req.body.deviceKey || "");
+    const deviceKeyHash = /^[a-f0-9]{64}$/i.test(deviceKey) ? sha256(deviceKey) : null;
+    const expiresAt = Date.now() + SESSION_TTL_MS;
+    await admin.firestore().collection("telegramLoginSessions").doc(nonce).set({
+      uid: user.uid, deviceKeyHash, status: "pending", createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      expiresAt
+    });
+    return res.json({ ok: true, sessionId: nonce, botUrl: "https://t.me/NaedineAccessBot?start=" + nonce });
+  } catch (error) {
+    console.error("Telegram start session failed:", error.message);
+    return sendError(res, 503, "telegram_start_failed", "Не удалось подготовить переход в Telegram. Попробуйте ещё раз.");
+  }
 });
 
 /* Сайт опрашивает только свою сессию. В ответе вопросы отдаются лишь после проверки ботом. */
