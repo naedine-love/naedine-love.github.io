@@ -2223,7 +2223,11 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!el("roomCo
 
 function enterRoom(code,initialMembers){
   PAID_BLOCKS=[];PAID_BUNDLE=false;PAID_DISTANCE=false;
-  var previousRoom=sget("room");
+  var previousRoom=sget("room"),cachedAccessRoom="";
+  try{cachedAccessRoom=String(localStorage.getItem("kp_full_access_room")||"")}catch(e){}
+  /* Telegram access belongs to one room only; never carry a grant into a new room. */
+  if((ROOM&&ROOM.id!==code)||(previousRoom&&previousRoom!==code)||(cachedAccessRoom&&cachedAccessRoom!==code))
+    revokeUnverifiedTelegramAccess();
   if(previousRoom)migrateLegacyRoomData(previousRoom);
   if(ROOM&&ROOM.id!==code)writePresence(false);
   ROOM={id:code,members:Array.isArray(initialMembers)?initialMembers.slice():[]};DN={};REV={};FETCH={};sset("room",code);listenRoom();startGame("room",true);startCoupleSync();
