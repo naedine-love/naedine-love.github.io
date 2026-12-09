@@ -3400,15 +3400,13 @@ answerGuess=async function(choice,button){
   }
   // Also cover the initial room-creation flow, before the room screen appears.
   var createButton=document.getElementById("rcreate");
-  if(createButton){
-    createButton.addEventListener("click",function(){
+  if(createButton&&typeof createButton.onclick==="function"){
+    var originalCreateHandler=createButton.onclick;
+    createButton.onclick=async function(){
       show();
-      var observer=new MutationObserver(function(){
-        if(window.ROOM&&window.ROOM.id){observer.disconnect();hide()}
-      });
-      observer.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["style"]});
-      setTimeout(function(){observer.disconnect();hide()},15000);
-    },true);
+      try{return await originalCreateHandler.apply(this,arguments)}
+      finally{hide()}
+    };
   }
 })();
 </script>
