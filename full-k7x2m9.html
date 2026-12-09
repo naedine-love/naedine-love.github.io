@@ -2048,13 +2048,9 @@ function listenRoom(){
       if(e.code==="room_not_found"||e.code==="not_room_member")roomMsg("Комната больше недоступна. Проверьте приглашение.");
     }).finally(function(){busy=false});
   }
-  var listeningRoomCode=ROOM&&ROOM.id,firestoreRealtimeAttached=false,firestoreRealtimeFailed=false;
+  var listeningRoomCode=ROOM&&ROOM.id;
   var onErr=function(error){
     console.warn("Firestore realtime listener unavailable; YDB safety refresh remains active:",error&&error.code||error);
-    if(!firestoreRealtimeFailed){
-      firestoreRealtimeFailed=true;
-      if(roomPollTimer){clearInterval(roomPollTimer);roomPollTimer=setInterval(refresh,4000)}
-    }
   };
   /* Firestore onSnapshot restores the instant shared-room updates from the
      pre-migration version. YDB stays authoritative; the backend mirrors only
@@ -2091,14 +2087,12 @@ function listenRoom(){
         });
         afterSync();
       },onErr));
-      firestoreRealtimeAttached=true;
     }catch(error){onErr(error)}
   }
   writePresence(true);refresh();
   presenceTimer=setInterval(function(){writePresence(true);updatePartnerPresence()},25000);
-  /* Use slow reconciliation only when realtime listeners are attached; otherwise
-     retain the previous four-second YDB refresh as a safe fallback. */
-  roomPollTimer=setInterval(refresh,firestoreRealtimeAttached&&!firestoreRealtimeFailed?15000:4000);
+  /* Keep the proven four-second YDB safety refresh while Firestore pushes updates instantly. */
+  roomPollTimer=setInterval(refresh,4000);
 }
 function afterSync(){
   updateLiveTally();updatePartnerPresence();
