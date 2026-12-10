@@ -70,11 +70,21 @@ service cloud.firestore {
       return a is map
         && a.keys().hasAll(['0','1','2','3','4','5','6','7','8','9','10','11','12','13','14'])
         && a.keys().hasOnly(['0','1','2','3','4','5','6','7','8','9','10','11','12','13','14'])
-        && a['0'] is string && a['1'] is string && a['2'] is string
-        && a['3'] is string && a['4'] is string && a['5'] is string
-        && a['6'] is string && a['7'] is string && a['8'] is string
-        && a['9'] is string && a['10'] is string && a['11'] is string
-        && a['12'] is string && a['13'] is string && a['14'] is string;
+        && a['0'] is string && a['0'].matches('.*[^\\s].*')
+        && a['1'] is string && a['1'].matches('.*[^\\s].*')
+        && a['2'] is string && a['2'].matches('.*[^\\s].*')
+        && a['3'] is string && a['3'].matches('.*[^\\s].*')
+        && a['4'] is string && a['4'].matches('.*[^\\s].*')
+        && a['5'] is string && a['5'].matches('.*[^\\s].*')
+        && a['6'] is string && a['6'].matches('.*[^\\s].*')
+        && a['7'] is string && a['7'].matches('.*[^\\s].*')
+        && a['8'] is string && a['8'].matches('.*[^\\s].*')
+        && a['9'] is string && a['9'].matches('.*[^\\s].*')
+        && a['10'] is string && a['10'].matches('.*[^\\s].*')
+        && a['11'] is string && a['11'].matches('.*[^\\s].*')
+        && a['12'] is string && a['12'].matches('.*[^\\s].*')
+        && a['13'] is string && a['13'].matches('.*[^\\s].*')
+        && a['14'] is string && a['14'].matches('.*[^\\s].*');
     }
 
 
