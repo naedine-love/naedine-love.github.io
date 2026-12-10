@@ -1804,9 +1804,26 @@ function fetchPartner(b,pname){
   }).catch(function(e){FETCH[b]=false;roomMsg(errText(e))});
 }
 function finishBlock(b){
-  var a={};B[b].forEach(function(q,id){a[id]=sget("R"+b+"_"+id+"_1")});
+  // Never publish a completion record or 15/15 progress unless every answer is non-empty.
+  var missing=missingAnswers(b);
+  if(missing.length){
+    var error=new Error("Заполните все вопросы блока. Осталось без ответа: "+missing.length+".");
+    error.code="missing_answers";
+    error.missing=missing;
+    return Promise.reject(error);
+  }
+  var a={};
+  B[b].forEach(function(q,id){a[String(id)]=String(sget("R"+b+"_"+id+"_1")||"").trim()});
+  var answered=Object.keys(a).filter(function(id){return a[id].length>0}).length;
+  if(answered!==B[b].length){
+    var validationError=new Error("Не все ответы заполнены: "+answered+" из "+B[b].length+".");
+    validationError.code="missing_answers";
+    return Promise.reject(validationError);
+  }
   var col=db.collection("rooms").doc(ROOM.id);
-  return col.collection("progress").doc(b+"_"+UID).set({uid:UID,block:b,count:B[b].length,updated:Date.now()},{merge:true}).then(function(){return col.collection("answers").doc(b+"_"+UID).set({uid:UID,block:b,a:a,ts:Date.now()})}).then(function(){
+  return col.collection("progress").doc(b+"_"+UID).set({uid:UID,block:b,count:answered,updated:Date.now()},{merge:true}).then(function(){
+    return col.collection("answers").doc(b+"_"+UID).set({uid:UID,block:b,a:a,ts:Date.now()});
+  }).then(function(){
     return col.collection("done").doc(b+"_"+UID).set({uid:UID,block:b,name:nmv(1)||"",ts:Date.now()});
   });
 }
