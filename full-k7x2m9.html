@@ -1606,6 +1606,8 @@ function resumePendingTelegramFlow(){
   try{pending=JSON.parse(sessionStorage.getItem("kp_pending_telegram_session")||"null")}catch(e){}
   if(!pending||!pending.sessionId)return;
   if(!pending.startedAt||Date.now()-pending.startedAt>10*60*1000){clearPendingTelegramSession();return;}
+  /* Возврат из Telegram всегда ведёт в обзор комнаты, а не в сохранённую карточку. */
+  if(ROOM&&MODE==="room"){closePaywall();showBlockRoom();window.scrollTo({top:0,behavior:"instant"});}
   if(telegramPollTimer)clearTimeout(telegramPollTimer);
   var button=el("paywallUnlock");
   if(button){button.disabled=true;button.textContent="Ожидаем подтверждение…";}
@@ -1632,9 +1634,21 @@ function startTelegramBotFlow(){
     button.textContent="Ожидаем подтверждение…";
     pollTelegramStatus(data.sessionId,0);
     if(telegramWindow&&!telegramWindow.closed){
-      telegramWindow.location.replace(data.botUrl);
+      /* На iPhone системный диалог выбора universal-link не гарантирован.
+         Поэтому показываем явный выбор: открыть приложение Telegram или вернуться на сайт. */
+      telegramWindow.document.body.innerHTML='<main style="box-sizing:border-box;min-height:100vh;padding:28px 22px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-family:system-ui,-apple-system,sans-serif;color:#31534A;background:#fff"><div style="font-size:30px;color:#bd879c">♡</div><h2 style="font-size:20px;margin:12px 0">Продолжить в Telegram?</h2><p style="font-size:14px;line-height:1.5;color:#80777a;max-width:290px">Откройте приложение Telegram для подписки. Если хотите остаться на сайте, вернитесь в комнату.</p><a id="openTelegramApp" href="#" style="display:block;width:100%;max-width:300px;box-sizing:border-box;padding:15px;margin-top:16px;border-radius:14px;background:#557F70;color:#fff;text-decoration:none;font-weight:700">Открыть в Telegram</a><button id="returnToSite" type="button" style="width:100%;max-width:300px;padding:14px;margin-top:10px;border:1px solid #E6D8D2;border-radius:14px;background:#fff;color:#557F70;font:inherit;font-weight:700">Вернуться на сайт</button></main>';
+      var openLink=telegramWindow.document.getElementById("openTelegramApp");
+      openLink.href=data.botUrl;
+      openLink.addEventListener("click",function(){try{sessionStorage.setItem("kp_telegram_return_to_room","1")}catch(e){}});
+      telegramWindow.document.getElementById("returnToSite").onclick=function(){
+        try{sessionStorage.removeItem("kp_pending_telegram_session")}catch(e){}
+        try{telegramWindow.close()}catch(e){}
+        closePaywall();showBlockRoom();window.scrollTo({top:0,behavior:"instant"});
+      };
     }else{
-      /* Popup blockers: use the current tab as a safe fallback. */
+      /* Если iOS/браузер запретил новое окно, открываем Telegram в этой вкладке.
+         Состояние комнаты сохранено; при возврате pageshow восстановит обзор. */
+      try{sessionStorage.setItem("kp_telegram_return_to_room","1")}catch(e){}
       window.location.assign(data.botUrl);
     }
   }).catch(function(error){
@@ -1656,10 +1670,11 @@ function pollTelegramStatus(sessionId,attempt){
       clearPendingTelegramSession();
       applyTelegramAccess(data);closePaywall();roomMsg("Подписка подтверждена! Все 17 блоков открыты 💗");
       if(ROOM&&MODE==="room"){
+        closePaywall();
         showBlockRoom();
         window.scrollTo({top:0,behavior:"instant"});
       }else{
-        openBlock(pendingProtectedBlock||3);
+        showLobby();
       }
       return;
     }
@@ -2022,18 +2037,23 @@ document.querySelectorAll('#lobby .results-menu-btn, #lobby #openResults').forEa
 
 /* ---------- карточки ---------- */
 function make(n){
-  var l=(B[n]||[]).map(function(q,ix){
-    var a1=String(sget(K(n,ix,1))||"").trim();
-    var a2=String(sget(K(n,ix,2))||"").trim();
-    /* Completed questions stay saved and are skipped in the active queue. */
-    var answered=MODE==="room"?!!a1:(!!a1&&!!a2);
-    return answered?null:{q:q,id:ix};
-  }).filter(Boolean);
+  /* Не удаляем отвеченные вопросы из очереди: иначе знаменатель уменьшался,
+     а счётчик перескакивал (например, с 8/15 сразу на 15/15). */
+  var l=(B[n]||[]).map(function(q,ix){return {q:q,id:ix}});
   if(n===7||n===15)l.unshift({q:INTRO,intro:true});
   if(!FULL&&n===2)l.push({q:BRIDGE,bridge:true});
   return l;
 }
 function qcount(){return list.filter(function(d){return !d.bridge&&!d.intro}).length}
+function blockAnsweredCount(n){
+  var total=(B[n]||[]).length,count=0;
+  for(var id=0;id<total;id++)if(String(sget(K(n,id,1))||"").trim())count++;
+  return count;
+}
+function firstMissingQuestion(n){
+  for(var id=0;id<(B[n]||[]).length;id++)if(!String(sget(K(n,id,1))||"").trim())return id;
+  return -1;
+}
 function showBlockRoom(){
   el("liveTally").style.display="none";
   chips();renderCoupleFeatures();
@@ -2095,9 +2115,10 @@ function draw(dir){
   c.style.setProperty("--dx",(dir>=0?16:-16)+"px");
   c.classList.remove("swap");void c.offsetWidth;if(dir!==0)c.classList.add("swap");
   var n=qcount(),atEnd=i>=list.length,onBridge=!atEnd&&list[i].bridge,onIntro=!atEnd&&list[i].intro,onLocked=!atEnd&&list[i].locked,off=(list[0]&&list[0].intro)?1:0;
-  var progress=onIntro?0:((atEnd||onBridge||onLocked)?100:((i+1-off)/n*100));
+  var answeredNow=MODE==="room"?blockAnsweredCount(blk):list.filter(function(item){return !item.bridge&&!item.intro&&String(sget(K(blk,item.id,1))||"").trim()&&String(sget(K(blk,item.id,2))||"").trim()}).length;
+  var progress=n?answeredNow/n*100:0;
   el("fill").style.width=progress+"%";
-  el("count").textContent=atEnd?"Блок пройден":(onBridge?"Блок пройден":(onIntro?"Вступление":(onLocked?"2 вопроса бесплатно":(i+1-off)+" из "+n)));
+  el("count").textContent=atEnd?"Ответы: "+answeredNow+" из "+n+" · "+(answeredNow===n?"блок заполнен":"есть вопросы без ответа"):(onBridge?"Блок пройден":(onIntro?"Вступление":(onLocked?"2 вопроса бесплатно":(MODE==="room"?"Вопрос "+(i+1-off)+" из "+n+" · отвечено "+answeredNow:"Вопрос "+(i+1-off)+" из "+n))));
   var jp=el("journeyProgress");if(jp){jp.style.display=blk>=18?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
   saveJourneyPosition();
   el("prev").disabled=i===0&&blk===1;
@@ -2112,16 +2133,22 @@ function draw(dir){
 }
 function go(d){
   if(d<0&&i===0){if(blk===8&&!FULL){blk=2;chips();list=make(blk);i=list.length-1;draw(-1);return}if(blk>1){blk-=1;chips();list=make(blk);i=list.length-1;draw(-1)}return}
-  if(d>0&&i>=list.length){if(blk<lastBlock()){blk+=1;chips();build()}else{build()}return}
+  if(d>0&&i>=list.length){
+    if(MODE==="room"&&blk<=17){
+      var missingIndex=firstMissingQuestion(blk);
+      if(missingIndex!==-1){
+        i=missingIndex+((blk===7||blk===15)?1:0);
+        draw(-1);
+        roomMsg("Ответьте на все вопросы: "+blockAnsweredCount(blk)+" из "+B[blk].length+". Осталось "+(B[blk].length-blockAnsweredCount(blk))+".");
+        return;
+      }
+    }
+    if(blk<lastBlock()){blk+=1;chips();build()}else{build()}return;
+  }
   if(d>0&&list[i]&&list[i].locked){var paidNote=el("card").querySelector(".paid-soon-btn");if(paidNote)paidNote.textContent="Оплата пока не подключена 💗";return}
   if(d>0&&list[i]&&list[i].bridge){pendingProtectedBlock=3;showPaywall();return}
-  if(d>0&&i<list.length&&!list[i].bridge&&!list[i].intro){
-    var currentId=list[i].id;
-    var answerOne=String(sget(K(blk,currentId,1))||"").trim();
-    var answerTwo=String(sget(K(blk,currentId,2))||"").trim();
-    var completed=MODE==="room"?!!answerOne:(!!answerOne&&!!answerTwo);
-    if(completed)list.splice(i,1);
-  }
+  /* Вопросы остаются на своих местах; отвеченный вопрос не меняет общее число.
+     Можно листать дальше, но переход к следующему блоку заблокирован до полного ответа. */
   i+=d;draw(d);
 }
 // Public bridge for the navigation controls; go() itself remains inside this app scope.
