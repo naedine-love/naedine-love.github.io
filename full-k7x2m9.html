@@ -2279,6 +2279,14 @@ function renderFin(){
       var allDone=add("button","Открыть все ответы");allDone.className="btn main";
       allDone.onclick=function(){blk=19;chips();build()};
     }
+    var backToBlocks=add("button","Вернуться ко всем блокам");
+    backToBlocks.type="button";
+    backToBlocks.className="btn";
+    backToBlocks.style.marginTop="10px";
+    backToBlocks.onclick=function(){
+      showBlockRoom();
+      window.scrollTo({top:0,behavior:"smooth"});
+    };
   }else if(onLast){
     var missing=missingAnswers(blk);
     if(missing.length){
