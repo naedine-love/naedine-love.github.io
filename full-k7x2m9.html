@@ -2293,14 +2293,13 @@ function renderFin(){
         f.appendChild(jump);
       }
     }else{
-      var b2=add("button",finArmed?"Точно завершить? Ответы изменить нельзя":"Завершить и скрыть ответы");b2.className="btn main";
+      var b2=add("button","Завершить и скрыть ответы");b2.className="btn main";
       b2.onclick=function(){
-        if(!finArmed){finArmed=true;renderFin();return}
-        b2.disabled=true;b2.textContent="Отправляем…";
+        b2.disabled=true;b2.textContent="Сохраняем ответы…";
         withTimeout(finishBlock(blk),15000,"firestore-timeout").then(function(){finArmed=false;(DN[blk]=DN[blk]||{partner:false,pname:""}).me=true;
-          var t=el("ans").querySelector(".at");if(t)t.readOnly=true;renderFin()},function(e){finArmed=false;roomMsg(errText(e));renderFin()});
+          var t=el("ans").querySelector(".at");if(t)t.readOnly=true;renderFin()},function(e){finArmed=false;b2.disabled=false;b2.textContent="Повторить завершение";roomMsg(errText(e));renderFin()});
       };
-      add("p","После этого ответы в блоке изменить нельзя. Партнёр увидит их, когда тоже завершит блок.");
+      add("p","После нажатия ответы сохранятся и станут недоступны для редактирования. Партнёр увидит их, когда тоже завершит блок.");
     }
   }
 }
