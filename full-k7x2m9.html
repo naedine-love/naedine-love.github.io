@@ -1379,17 +1379,6 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
 <div id="reslist"></div>
 <div class="prow"><button class="btn" id="rdl">Скачать .txt</button><button class="btn main" id="rcopy">Скопировать всё</button></div>
 <p class="count" id="rmsg"></p>
-<div class="letter-card" id="letterCard">
-  <p class="eyebrow">ПОСЛЕ ВСЕХ РАЗГОВОРОВ</p>
-  <h3>💌 Письмо друг другу</h3>
-  <p>Оставьте друг другу несколько тёплых слов — то, что хочется сохранить после этой игры.</p>
-  <label for="letterOne">Письмо партнёра 1</label>
-  <textarea id="letterOne" rows="3" maxlength="1200" placeholder="Напиши то, что хочется сказать…"></textarea>
-  <label for="letterTwo">Письмо партнёра 2</label>
-  <textarea id="letterTwo" rows="3" maxlength="1200" placeholder="Теперь очередь второго партнёра…"></textarea>
-  <button class="btn main" id="copyLetters" type="button">Сохранить письма вместе 💗</button>
-  <p id="letterStatus" aria-live="polite"></p>
-</div>
 <div class="suggestion-card" id="suggestionCard">
   <h3>💌 Есть идея для «Наедине»?</h3>
   <p>Поделитесь пожеланием, предложите новую тему или расскажите, что можно улучшить. Мы читаем ваши сообщения!</p>
@@ -2125,7 +2114,8 @@ function draw(dir){
   var jp=el("journeyProgress");if(jp){jp.style.display=blk>=18?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
   saveJourneyPosition();
   el("prev").disabled=i===0&&blk===1;
-  el("next").textContent=onLocked?"Полная версия скоро":(atEnd?(blk<lastBlock()?"К следующему блоку":"Сначала"):(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
+  el("next").textContent=onLocked?"Полная версия скоро":(atEnd?"":(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
+  el("next").style.display=atEnd?"none":"";
   renderAns();renderFin();
   // После смены вопроса прокручиваем к панели «Все блоки», чтобы кнопка оставалась видна.
   requestAnimationFrame(function(){
@@ -2281,7 +2271,14 @@ function renderFin(){
         var b=add("button","Все ответы");b.className="btn main";b.onclick=function(){blk=19;chips();build()};
       }
     }else if(d.partner){add("p","Партнёр закончил. Загружаем ответы…")}
-    else add("p","♥ Отличная работа! Ваши ответы сохранены и скрыты. Теперь ждём партнёра — как только он завершит блок, ответы откроются здесь автоматически.");
+    else add("p","♥ Ваши ответы сохранены и скрыты. Теперь можно перейти к следующему блоку — ответы откроются, когда партнёр тоже завершит этот этап.");
+    if(blk<lastBlock()){
+      var nextDone=add("button","К следующему блоку");nextDone.className="btn main";
+      nextDone.onclick=function(){blk+=1;chips();build();window.scrollTo({top:0,behavior:"smooth"})};
+    }else{
+      var allDone=add("button","Открыть все ответы");allDone.className="btn main";
+      allDone.onclick=function(){blk=19;chips();build()};
+    }
   }else if(onLast){
     var missing=missingAnswers(blk);
     if(missing.length){
@@ -2745,13 +2742,7 @@ el("shareNaedine").onclick=function(){
   try{navigator.clipboard.writeText(shareData.url).then(function(){el("shareNaedine").textContent="Ссылка скопирована 💗"},function(){el("rmsg2").textContent="Не удалось скопировать ссылку. Скопируйте адрес сайта вручную."})}
   catch(e){el("rmsg2").textContent="Скопируйте адрес сайта из строки браузера."}
 };
-el("copyLetters").onclick=function(){
-  var one=el("letterOne").value.trim(),two=el("letterTwo").value.trim(),status=el("letterStatus");
-  if(!one&&!two){status.textContent="Напишите хотя бы одно послание.";return}
-  var content="Письма друг другу · Наедине\n\nПартнёр 1:\n"+(one||"—")+"\n\nПартнёр 2:\n"+(two||"—");
-  try{navigator.clipboard.writeText(content).then(function(){status.textContent="Письма скопированы. Сохраните их или отправьте друг другу 💗"},function(){status.textContent="Не удалось скопировать. Выделите текст и скопируйте вручную."})}
-  catch(e){status.textContent="Не удалось скопировать. Выделите текст и скопируйте вручную."}
-};
+
 
 /* ---------- пожелания пользователей ---------- */
 el("suggestionForm").addEventListener("submit",function(e){
