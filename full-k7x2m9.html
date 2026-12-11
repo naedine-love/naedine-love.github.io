@@ -2186,6 +2186,7 @@ function chips(){
 function updateAnswerSaveStatus(room){
   var status=el("answerSaveStatus");if(!status)return;
   var copy=status.querySelector(".save-copy"),mark=status.querySelector(".save-mark");
+  if(!copy||!mark)return;
   var key=storageKey(K(blk,list[i]&&list[i].id||0,1)),hasValue=String(sget(K(blk,list[i]&&list[i].id||0,1))||"").length>0,ok=true,exists=false;
   try{exists=localStorage.getItem(key)!==null}catch(e){ok=false}
   status.classList.toggle("error",!ok&&hasValue);status.classList.remove("pending");
