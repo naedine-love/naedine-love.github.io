@@ -2086,7 +2086,7 @@ function draw(dir){
   var progress=n?answeredNow/n*100:0;
   el("fill").style.width=progress+"%";
   el("count").textContent=atEnd?"Ответы: "+answeredNow+" из "+n+" · "+(answeredNow===n?"блок заполнен":"есть вопросы без ответа"):(onBridge?"Блок пройден":(onIntro?"Вступление":(onLocked?"2 вопроса бесплатно":(MODE==="room"?"Вопрос "+(i+1-off)+" из "+n+" · отвечено "+answeredNow:"Вопрос "+(i+1-off)+" из "+n))));
-  var jp=el("journeyProgress");if(jp){jp.style.display=blk>=18?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
+  var jp=el("journeyProgress");if(jp){jp.style.display=blk>=19?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
   saveJourneyPosition();
   el("prev").disabled=i===0&&blk===1;
   el("next").textContent=onLocked?"Полная версия скоро":(atEnd?"":(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
@@ -2163,7 +2163,7 @@ function chips(){
     var st=blockStats(n),status=document.createElement("span");status.className="chip-status"+(st.done?" done":((st.mine||st.partner||st.answered>0)?" wait":""));
     var dotEl=document.createElement("i");dotEl.className="status-dot";status.appendChild(dotEl);
     var progress=document.createElement("span");progress.className="chip-progress";
-    if(n<=17){
+    if(n<=18){
       var total=st.total||15,mine=0,partner=0;
       for(var q=0;q<Math.min(total,(B[n]||[]).length);q++){
         if(String(sget(K(n,q,1))||"").trim())mine++;
