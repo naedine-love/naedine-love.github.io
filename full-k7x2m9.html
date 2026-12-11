@@ -1614,6 +1614,9 @@ function resumePendingTelegramFlow(){
   pollTelegramStatus(pending.sessionId,0);
 }
 window.addEventListener("pageshow",resumePendingTelegramFlow);
+document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="visible")resumePendingTelegramFlow();
+});
 function startTelegramBotFlow(){
   var button=el("paywallUnlock"),note=el("paywallNote"),telegramWindow=null;
   /* Open a blank tab synchronously inside the user's tap; this preserves the room tab
