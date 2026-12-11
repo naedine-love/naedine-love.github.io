@@ -2285,20 +2285,16 @@ function renderFin(){
   }else if(onLast){
     var missing=missingAnswers(blk);
     if(missing.length){
-      add("p","Пока нельзя отправить ответы: заполните все вопросы этого блока.");
-      add("p","Осталось без ответа: "+missing.length+". Вернитесь к пропущенным карточкам — ответы партнёру не отправятся, пока не заполните каждую.");
-      var jumpTitle=add("p","Нажмите на любой пропущенный вопрос — сразу перейдёте к нему:");
-      jumpTitle.className="missing-jump-title";
-      var jumpList=document.createElement("div");jumpList.className="missing-jump-list";
-      missing.forEach(function(id){
-        var pos=list.findIndex(function(item){return !item.bridge&&!item.intro&&item.id===id});
-        if(pos<0)return;
+      var shortNote=add("p","Остался "+missing.length+" "+(missing.length===1?"вопрос без ответа.":"вопросов без ответа.")+" Заполните его, чтобы завершить блок.");
+      shortNote.className="missing-short-note";
+      var firstMissing=missing[0];
+      var firstPos=list.findIndex(function(item){return !item.bridge&&!item.intro&&item.id===firstMissing});
+      if(firstPos>=0){
         var jump=document.createElement("button");jump.type="button";jump.className="missing-jump-btn";
-        jump.textContent="Вопрос "+(id+1)+" · "+B[blk][id];
-        jump.onclick=function(){i=pos;draw(-1);window.scrollTo({top:0,behavior:"smooth"})};
-        jumpList.appendChild(jump);
-      });
-      f.appendChild(jumpList);
+        jump.textContent="Перейти к пропущенному вопросу";
+        jump.onclick=function(){i=firstPos;draw(-1);window.scrollTo({top:0,behavior:"smooth"})};
+        f.appendChild(jump);
+      }
     }else{
       var b2=add("button",finArmed?"Точно завершить? Ответы изменить нельзя":"Завершить и скрыть ответы");b2.className="btn main";
       b2.onclick=function(){
