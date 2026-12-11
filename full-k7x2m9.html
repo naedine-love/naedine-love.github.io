@@ -2354,7 +2354,7 @@ function renderCoupleFeatures(){
   tools.style.display=active?"":"none";
   if(!active){if(panel)panel.hidden=true;return}
   var unread=(COUPLE_STATE&&COUPLE_STATE.notifications||[]).filter(function(n){return !n.read}).length;
-  var badge=el("notificationBadge");badge.textContent=unread>9?"9+":String(unread);badge.hidden=!unread;
+  var badge=el("notificationBadge");if(badge){badge.textContent=unread>9?"9+":String(unread);badge.hidden=!unread;}
   if(couplePanelOpen)renderCouplePanel();
 }
 function openCouplePanel(kind){
