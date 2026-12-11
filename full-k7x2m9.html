@@ -1305,9 +1305,9 @@ a,a *,button,button *,[role="button"],[role="button"] *, .menu-btn,.menu-btn *, 
   <p class="lead" id="lead2"></p>
   <section id="blockRoom" class="block-room">
     <p id="roomAccessStatus" class="room-access-status" role="status" aria-live="polite" hidden></p>
-    <div class="couple-overview" id="coupleOverview" aria-live="polite"><div class="overview-top"><span>♡ Ваш общий путь</span><strong id="overallCount">0 из 17 блоков</strong></div><div class="overview-track"><i id="overallFill"></i></div><p id="overviewNote">Каждый разговор — ещё один шаг навстречу.</p></div>
-    <div class="block-room-intro"><span class="block-room-mark">♡</span><h2>Ваш общий путь</h2><p>17 тем для тёплых и честных разговоров. Выбирайте любой блок, который хочется пройти вместе.</p></div>
-    <div class="block-heading"><strong>Все темы</strong><span>17 разделов · ваш общий путь</span></div>
+    <div class="couple-overview" id="coupleOverview" aria-live="polite"><div class="overview-top"><span>♡ Ваш общий путь</span><strong id="overallCount">0 из 18 блоков</strong></div><div class="overview-track"><i id="overallFill"></i></div><p id="overviewNote">Каждый разговор — ещё один шаг навстречу.</p></div>
+    <div class="block-room-intro"><span class="block-room-mark">♡</span><h2>Ваш общий путь</h2><p>18 тем для тёплых и честных разговоров. Выбирайте любой блок, который хочется пройти вместе.</p></div>
+    <div class="block-heading"><strong>Все темы</strong><span>18 разделов · ваш общий путь</span></div>
     <div class="chips" id="chips" role="group" aria-label="Блоки"></div>
     <p class="block-room-foot">Не обязательно проходить всё сразу. Возвращайтесь к любому блоку, когда захотите ♡</p>
     <section class="couple-tools" id="coupleTools" hidden aria-hidden="true" style="display:none">
@@ -1528,7 +1528,7 @@ function applyTelegramAccess(data){
   }
   [3,4,5,6,7].forEach(function(n){B[n]=blocks[n]});
   try{localStorage.setItem("kp_cached_protected_questions",JSON.stringify(blocks))}catch(e){}
-  FULL=true;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
+  FULL=true;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];
   try{localStorage.setItem("kp_full_access","1")}catch(e){}
   updateOverview();chips();
   if(ROOM&&MODE==="room")syncCoupleData(false);
@@ -1654,7 +1654,7 @@ function pollTelegramStatus(sessionId,attempt){
   });
 }
 function revokeUnverifiedTelegramAccess(){
-  FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
+  FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];
   [3,4,5,6,7].forEach(function(n){B[n]=[]});
   try{localStorage.removeItem("kp_cached_protected_questions");localStorage.removeItem("kp_full_access")}catch(e){}
   updateOverview();chips();
@@ -1739,7 +1739,7 @@ function listenRoom(){
     PRES={};snap.forEach(function(doc){var d=doc.data();if(d&&d.uid)PRES[d.uid]=d});updatePartnerPresence();
   },onErr));
   unsubs.push(ref.collection("progress").onSnapshot(function(snap){
-    PRG={};snap.forEach(function(doc){var d=doc.data();if(!d||d.block<1||d.block>17)return;var o=PRG[d.block]||(PRG[d.block]={me:0,partner:0});if(d.uid===UID)o.me=d.count||0;else o.partner=d.count||0});
+    PRG={};snap.forEach(function(doc){var d=doc.data();if(!d||d.block<1||d.block>18)return;var o=PRG[d.block]||(PRG[d.block]={me:0,partner:0});if(d.uid===UID)o.me=d.count||0;else o.partner=d.count||0});
     updateLiveTally();if(el("blockRoom").style.display!=="none")chips();
   },onErr));
   unsubs.push(ref.collection("done").onSnapshot(function(snap){
@@ -1765,7 +1765,7 @@ function scheduleProgress(b){if(MODE!=="room")return;clearTimeout(progressTimers
 function updateLiveTally(){
   if(!el("liveTally"))return;
   if(MODE!=="room"||blk>=19){el("liveTally").style.display="none";return}
-  el("liveTally").style.display="";var total=(blk>=8&&blk<=17)?15:B[blk].length,pg=PRG[blk]||{},me=answerCount(blk),partner=pg.partner||0;
+  el("liveTally").style.display="";var total=(blk>=8&&blk<=18)?15:B[blk].length,pg=PRG[blk]||{},me=answerCount(blk),partner=pg.partner||0;
   el("myTally").textContent="Вы: "+me+" из "+total;
   el("partnerTally").textContent="Партнёр: "+partner+" из "+total;
   el("tallyNote").textContent=(DN[blk]&&DN[blk].me)?"Вы завершили блок. Ждём, пока партнёр закончит.":"Количество ответов видно обоим, содержание ответов остаётся скрытым до завершения блока.";
@@ -1888,7 +1888,7 @@ function enterRoom(code,initialMembers){
   if(ROOM&&ROOM.id!==code)writePresence(false);
   /* Entitlement is room-scoped: never carry the previous room's open state forward. */
   if(!ROOM||ROOM.id!==code){
-    FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17];
+    FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];
     [3,4,5,6,7].forEach(function(n){B[n]=[]});
     try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}
   }
@@ -2030,7 +2030,7 @@ function showBlockRoom(){
 }
 function openBlock(n){
   if(n<1||n>19)return;
-  if(!FULL&&n>=2&&n<=17){
+  if(!FULL&&n>=2&&n<=18){
     pendingProtectedBlock=n;
     /* Показываем окно сразу: проверка доступа не должна оставлять нажатие без реакции,
        даже если запрос к backend задерживается. Если доступ уже есть — открываем блок. */
@@ -2102,7 +2102,7 @@ function draw(dir){
 function go(d){
   if(d<0&&i===0){if(blk===8&&!FULL){blk=2;chips();list=make(blk);i=list.length-1;draw(-1);return}if(blk>1){blk-=1;chips();list=make(blk);i=list.length-1;draw(-1)}return}
   if(d>0&&i>=list.length){
-    if(MODE==="room"&&blk<=17){
+    if(MODE==="room"&&blk<=18){
       var missingIndex=firstMissingQuestion(blk);
       if(missingIndex!==-1){
         i=missingIndex+((blk===7||blk===15)?1:0);
@@ -2150,7 +2150,7 @@ function chips(){
   var meta={"1":["🧩","Первое впечатление и характер","Узнаём друг друга глубже"],"2":["☕","Вкусы, привычки и радости","То, что делает нас нами"],"3":["🏠","Быт и совместная жизнь","Учимся быть одной командой"],"4":["✈️","Мечты и приключения","Планы, поездки и впечатления"],"5":["🗣️","Разговоры и решения","Учимся слышать друг друга"],"6":["❤️","Нежность и близость","О том, что нас сближает"],"7":["💋","Самая личная тема · 18+","Только с комфортом и доверием"],"8":["🤝","Роли, ожидания и общая команда","Как мы строим отношения вместе"],"9":["🚪","Границы и личное пространство","Свобода, уважение и личное время"],"10":["👥","Семья, друзья и окружение","Близкие люди и наши общие правила"],"11":["💰","Деньги и будущее","Общие цели и финансовые решения"],"12":["🛡️","Поддержка и кризисы","Как быть рядом в трудные периоды"],"13":["⚖️","Доверие и безопасность","Честность, ревность и спокойствие"],"14":["🎁","Благодарность и традиции","Радость, ритуалы и совместные моменты"],"15":["🔥","За закрытой дверью · 18+","Интимные желания и комфорт"],"16":["🌍","Тоска, созвоны и приезды","Близость, когда вы в разных городах"],"17":["💌","Письма, звонки и ожидание","Как оставаться рядом сквозь стены"],"18":["📜","Наши договорённости","Правила, быт и компромиссы"],"19":["♥","История наших ответов","Всё, чем вы поделились"]};
   Array.from({length:18},function(_,i){return i+1}).concat([19]).forEach(function(n){
     var m=meta[n]||["♡","Новая тема","Откройте следующий разговор"];
-    var lockedTelegram=!FULL&&n>=2&&n<=17,lockedPaid=false;
+    var lockedTelegram=!FULL&&n>=2&&n<=18,lockedPaid=false;
     var b=document.createElement("button");b.className="chip"+(lockedTelegram?" locked":"")+(n===18?" chip-special chip-agreements":n===19?" chip-special chip-history":"");
     b.setAttribute("aria-pressed",n===blk?"true":"false");
     b.setAttribute("aria-label",TITLES[n]+". "+m[2]);
