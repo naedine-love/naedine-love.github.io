@@ -2055,7 +2055,7 @@ function view(){
   ["card","count","shuffle"].forEach(function(id){el(id).style.display=sec?"none":""});
   document.querySelectorAll("#questionStage .bar,#questionStage .row").forEach(function(n){n.style.display=sec?"none":""});
   el("pact").style.display="none";el("res").style.display=blk===19?"block":"none";
-  el("stageName").textContent=blk<=17?TITLES[blk].replace(/^\\d+\\.\\s*/,""):TITLES[blk];
+  if(el("stageName"))el("stageName").textContent=blk<=18?TITLES[blk].replace(/^\\d+\\.\\s*/,""):TITLES[blk];
   if(sec){el("ans").style.display="none";el("fin").style.display="none"}
 }
 function build(){view();if(blk===19){renderResults();return}list=make(blk);i=0;draw(0)}
@@ -2086,7 +2086,7 @@ function draw(dir){
   var progress=n?answeredNow/n*100:0;
   el("fill").style.width=progress+"%";
   el("count").textContent=atEnd?"Ответы: "+answeredNow+" из "+n+" · "+(answeredNow===n?"блок заполнен":"есть вопросы без ответа"):(onBridge?"Блок пройден":(onIntro?"Вступление":(onLocked?"2 вопроса бесплатно":(MODE==="room"?"Вопрос "+(i+1-off)+" из "+n+" · отвечено "+answeredNow:"Вопрос "+(i+1-off)+" из "+n))));
-  var jp=el("journeyProgress");if(jp){jp.style.display=blk>=19?"none":"";el("journeyBlock").textContent="Блок "+blk+" из "+lastBlock();el("journeyPercent").textContent=Math.round(progress)+"%";el("journeyFill").style.width=progress+"%";}
+  var jp=el("journeyProgress"),jb=el("journeyBlock"),jpc=el("journeyPercent"),jf=el("journeyFill");if(jp){jp.style.display=blk>=19?"none":"";if(jb)jb.textContent="Блок "+blk+" из "+lastBlock();if(jpc)jpc.textContent=Math.round(progress)+"%";if(jf)jf.style.width=progress+"%";}
   saveJourneyPosition();
   el("prev").disabled=i===0&&blk===1;
   el("next").textContent=onLocked?"Полная версия скоро":(atEnd?"":(onBridge?(CHANNEL_URL?"В Telegram-канал":"Сначала"):"Дальше"));
@@ -2193,8 +2193,8 @@ function updateAnswerSaveStatus(room){
   copy.textContent=!hasValue?"Ваш ответ будет сохранён автоматически":(ok?(room?"Черновик сохранён на этом устройстве · партнёр его не видит":"Ответ сохранён на этом устройстве"):"Не удалось подтвердить сохранение в памяти браузера");
 }
 function renderAns(){
-  var a=el("ans"),ok=blk<=17&&i<list.length&&!list[i].bridge&&!list[i].intro&&!list[i].locked&&MODE;
-  if(!ok){a.style.display="none";a.innerHTML="";return}
+  var a=el("ans"),ok=blk<=18&&i<list.length&&!list[i].bridge&&!list[i].intro&&!list[i].locked&&MODE;
+  if(!a)return;if(!ok){a.style.display="none";a.innerHTML="";return}
   a.style.display="";
   var qid=list[i].id,room=MODE==="room",html='<div class="ansgrid'+(room?' one':'')+'">';
   (room?[1]:[1,2]).forEach(function(p){
