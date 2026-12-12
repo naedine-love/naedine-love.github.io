@@ -2805,7 +2805,7 @@ authP.then(async function(){
       sessionStorage.removeItem("naedine_reload_room");
       sessionStorage.setItem("naedine_invite_room",incomingRoom);
       if(previousSavedRoom&&previousSavedRoom!==incomingRoom)sessionStorage.setItem("naedine_previous_room",previousSavedRoom);
-      localStorage.setItem("room",incomingRoom);
+      sset("room",incomingRoom);
     }catch(e){}
     var joined=await joinRoomByCode(incomingRoom);
     if(joined&&ROOM&&ROOM.id===incomingRoom){
@@ -2819,8 +2819,8 @@ authP.then(async function(){
        previous saved room only for the next deliberate manual return. */
     try{
       var previous=sessionStorage.getItem("naedine_previous_room")||"";
-      if(previous)localStorage.setItem("room",previous);
-      else localStorage.removeItem("room");
+      if(previous)sset("room",previous);
+      else{try{localStorage.removeItem("kp_room");delete MEM["kp_room"]}catch(ignore){}}
       sessionStorage.removeItem("naedine_invite_room");
       sessionStorage.removeItem("naedine_previous_room");
     }catch(e){}
