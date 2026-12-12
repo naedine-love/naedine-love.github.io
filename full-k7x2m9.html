@@ -2792,17 +2792,20 @@ window.addEventListener("pagehide",function(){if(MODE==="room")writePresence(fal
 authP.then(async function(){
   showLobby();
   var incomingRoom="";
-  try{incomingRoom=new URLSearchParams(location.search).get("room")||""}catch(e){}
+  try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||""}catch(e){}
   if(incomingRoom){
-    try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}
     var joined=await joinRoomByCode(incomingRoom);
     if(joined){
-      /* Invitation links always land on the room overview, never a saved question. */
+      /* Remove invite parameters only after the requested room is confirmed. */
+      try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}
       showBlockRoom();
       window.scrollTo({top:0,behavior:"instant"});
       roomMsg("");
       return;
     }
+    /* A failed invite must never fall through to the previously saved room. */
+    showLobby();
+    return;
   }
   var savedRoom=sget("room");
   if(!savedRoom||!db)return;
@@ -2826,7 +2829,7 @@ authP.then(async function(){
   var originalInvite=inviteToRoom;
   inviteToRoom=async function(){
     var code=(ROOM&&ROOM.id)||((el("roomCodeValue")&&el("roomCodeValue").textContent)||"").trim();if(!code)return;
-    var site=location.origin+location.pathname+"?r="+encodeURIComponent(code);
+    var site=location.origin+location.pathname+"?source=pwa&room="+encodeURIComponent(code);
     var message="Давай продолжим наше «Наедине» ❤️\nОткрой ссылку — она сразу подключит тебя к нашей комнате:\n"+site;
     try{if(navigator.share){await navigator.share({title:"Наша комната · Наедине",text:message,url:site});return}
       await navigator.clipboard.writeText(site);roomMsg("Короткая ссылка на комнату скопирована 💗")
