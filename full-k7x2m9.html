@@ -2796,8 +2796,9 @@ authP.then(async function(){
   if(incomingRoom){
     var joined=await joinRoomByCode(incomingRoom);
     if(joined){
-      /* Remove invite parameters only after the requested room is confirmed. */
-      try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}
+      /* Keep the invite room in the URL. Telegram's "Open in browser" handoff
+         reuses the current URL; stripping the room here would make the external
+         browser restore an older locally saved room instead. */
       showBlockRoom();
       window.scrollTo({top:0,behavior:"instant"});
       roomMsg("");
