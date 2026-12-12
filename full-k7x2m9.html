@@ -2792,7 +2792,7 @@ window.addEventListener("pagehide",function(){if(MODE==="room")writePresence(fal
 authP.then(async function(){
   showLobby();
   var incomingRoom="";
-  try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||""}catch(e){}
+  try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||"";if(!incomingRoom){var pathMatch=location.pathname.match(/\/room\/([A-Za-z0-9-]+)\/?$/);if(pathMatch)incomingRoom=decodeURIComponent(pathMatch[1])}}catch(e){}
   if(incomingRoom){
     var joined=await joinRoomByCode(incomingRoom);
     if(joined){
@@ -2919,12 +2919,15 @@ authP.then(async function(){
   var originalShowLobby=showLobby;
   showLobby=function(){return originalShowLobby()};
   var roomQuery=initialUrlRoom;
-  // Keep the invite query in the address bar so Telegram can hand the same room URL to Safari.
-  authP.then(async function(){
-    if(roomQuery){await originalInitialJoin(roomQuery);return}
-    if(activeRoomReload){await originalInitialJoin(activeRoomReload);return}
-    try{var flagged=sessionStorage.getItem("naedine_reload_room");if(flagged){sessionStorage.removeItem("naedine_reload_room");await originalInitialJoin(flagged)}}catch(e){}
-  }).catch(function(){});
+  // Invite links are joined only by the single startup handler above.
+  // A second concurrent join can race the first one and cause confusing room state.
+  // Keep reload recovery only for explicit refreshes, never override an invite URL.
+  if(!roomQuery){
+    authP.then(async function(){
+      if(activeRoomReload){await originalInitialJoin(activeRoomReload);return}
+      try{var flagged=sessionStorage.getItem("naedine_reload_room");if(flagged){sessionStorage.removeItem("naedine_reload_room");await originalInitialJoin(flagged)}}catch(e){}
+    }).catch(function(){});
+  }
   // Room code/share buttons stay available after modal has been dismissed.
   if(el("roomCodeModal")){var status=el("roomCodeStatus");if(status)status.setAttribute("aria-live","polite")}
 })();
