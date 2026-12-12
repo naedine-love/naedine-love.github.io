@@ -1850,6 +1850,9 @@ async function inviteToRoom(){
   if(!code)return;
   var inviteUrl=new URL(location.href);
   inviteUrl.searchParams.set("room",code);
+  /* Telegram's iOS browser handoff may drop room= but preserve v=. Carry
+     the invite code in both parameters so Safari can still recover it. */
+  inviteUrl.searchParams.set("v","room-"+code);
   inviteUrl.hash="";
   var site=inviteUrl.href;
   var message="Давай пройдём «Наедине» вместе ❤️\nЯ уже создал(а) нашу комнату!\n\nНажми на ссылку — она сразу откроет нашу комнату, код вводить не нужно 💗\n\n"+site+"\n\nКод комнаты на всякий случай: "+code;
@@ -2792,7 +2795,7 @@ window.addEventListener("pagehide",function(){if(MODE==="room")writePresence(fal
 authP.then(async function(){
   showLobby();
   var incomingRoom="";
-  try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||"";if(!incomingRoom){var pathMatch=location.pathname.match(/\/room\/([A-Za-z0-9-]+)\/?$/);if(pathMatch)incomingRoom=decodeURIComponent(pathMatch[1])}}catch(e){}
+  try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||"";if(!incomingRoom){var carried=inviteParams.get("v")||"";var carriedMatch=carried.match(/^room-([A-Za-z0-9-]+)$/i);if(carriedMatch)incomingRoom=carriedMatch[1]}if(!incomingRoom){var pathMatch=location.pathname.match(/\/room\/([A-Za-z0-9-]+)\/?$/);if(pathMatch)incomingRoom=decodeURIComponent(pathMatch[1])}}catch(e){}
   if(incomingRoom){
     var joined=await joinRoomByCode(incomingRoom);
     if(joined){
@@ -2904,7 +2907,7 @@ authP.then(async function(){
   openCouplePanel=function(kind){if(kind==="truthSolo"){couplePanelOpen=kind;el("couplePanel").hidden=false;el("couplePanelTitle").textContent="Правда или действие · один телефон";renderSoloTruth();el("couplePanel").scrollIntoView({behavior:"smooth",block:"start"});return}return originalPanelOpen(kind)};
   // Short invite URL + refresh restore support.
   var originalInitialJoin=joinRoomByCode;
-  var initialUrlRoom="";try{var params=new URLSearchParams(location.search);initialUrlRoom=params.get("r")||params.get("room")||""}catch(e){}
+  var initialUrlRoom="";try{var params=new URLSearchParams(location.search);initialUrlRoom=params.get("r")||params.get("room")||"";if(!initialUrlRoom){var carried=params.get("v")||"";var carriedMatch=carried.match(/^room-([A-Za-z0-9-]+)$/i);if(carriedMatch)initialUrlRoom=carriedMatch[1]}}catch(e){}
   if(bar){var roomLabel=el("rshow");if(roomLabel)roomLabel.setAttribute("aria-label","Код вашей комнаты")}
   document.addEventListener("click",function(e){
     var b=e.target.closest&&e.target.closest("[data-solo-truth]");
