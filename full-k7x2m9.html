@@ -2919,7 +2919,7 @@ authP.then(async function(){
   var originalShowLobby=showLobby;
   showLobby=function(){return originalShowLobby()};
   var roomQuery=initialUrlRoom;
-  if(roomQuery){try{history.replaceState(null,"",location.pathname+location.hash)}catch(e){}}
+  // Keep the invite query in the address bar so Telegram can hand the same room URL to Safari.
   authP.then(async function(){
     if(roomQuery){await originalInitialJoin(roomQuery);return}
     if(activeRoomReload){await originalInitialJoin(activeRoomReload);return}
