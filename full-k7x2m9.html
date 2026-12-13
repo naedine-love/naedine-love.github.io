@@ -2920,7 +2920,27 @@ authP.then(async function(){
     var incomingInvite="";
     try{incomingInvite=new URLSearchParams(location.search).get("invite")||""}catch(e){}
     if(isTelegramInviteWebView()){showTelegramInviteHandoff(incomingRoom,incomingInvite);return;}
-    if(!isTelegramInviteWebView()){showSafariInviteCodeHandoff(incomingRoom,incomingInvite);return;}
+    if(!isTelegramInviteWebView()){
+      if(incomingInvite){
+        roomMsg("Подключаемся к комнате… Проверяем приглашение и открываем вашу общую комнату 💗");
+        if(window.naedineRoomLoadingShow)window.naedineRoomLoadingShow("Подключаемся к комнате…","Проверяем приглашение и открываем вашу общую комнату 💗");
+        (async function(){
+          try{
+            var autoJoined=await openSharedRoomInvite(incomingRoom,incomingInvite);
+            if(!autoJoined||!ROOM||String(ROOM.id).toUpperCase()!==String(incomingRoom).toUpperCase())throw new Error("Не удалось подтвердить вход в приглашённую комнату.");
+            if(window.naedineRoomLoadingHide)window.naedineRoomLoadingHide();
+            roomMsg("");showBlockRoom();window.scrollTo({top:0,behavior:"instant"});
+          }catch(autoJoinError){
+            if(window.naedineRoomLoadingHide)window.naedineRoomLoadingHide();
+            roomMsg("");console.error("Safari automatic invite entry failed",autoJoinError);
+            showSafariInviteCodeHandoff(incomingRoom,incomingInvite);
+          }
+        })();
+      }else{
+        showSafariInviteCodeHandoff(incomingRoom,incomingInvite);
+      }
+      return;
+    }
     /* An explicit invitation always takes precedence over any room left on this
        device. Pin its code before async auth/join work so no reload recovery or
        stale local state can reopen the previous room during the handoff. */
