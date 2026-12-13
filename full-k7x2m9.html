@@ -1989,7 +1989,7 @@ function enterRoom(code,initialMembers){
     [3,4,5,6,7].forEach(function(n){B[n]=[]});
     try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}
   }
-  ROOM={id:code,members:Array.isArray(initialMembers)?initialMembers.slice():[]};DN={};REV={};FETCH={};sset("room",code);listenRoom();startGame("room",true);startCoupleSync();
+  ROOM={id:code,members:Array.isArray(initialMembers)?initialMembers.slice():[]};DN={};REV={};FETCH={};sset("room",code);try{localStorage.setItem("kp_last_shared_room",code)}catch(e){}listenRoom();startGame("room",true);startCoupleSync();
   updateOverview();chips();
   /* После соединения участников сервер повторно проверяет доступ пары. */
   authP.then(restoreTelegramAccess).catch(function(){});
@@ -2039,16 +2039,19 @@ async function joinRoomByCode(rawCode){
 }
 el("rjoin").onclick=function(){joinRoomByCode(el("rcode").value)};
 el("pcont").onclick=async function(){
-  /* A room invitation must never fall through to the stale saved-room action. */
-  try{var inviteNow=new URLSearchParams(location.search);if(inviteNow.get("room")||inviteNow.get("r")||/^room-/.test(inviteNow.get("v")||""))return;}catch(e){}
-  saveName();var code=sget("room");
+  /* Не перехватываем явное приглашение: оно относится к отдельному сценарию входа. */
+  try{var inviteNow=new URLSearchParams(location.search);if(inviteNow.get("room")||inviteNow.get("r")||inviteNow.get("transfer")||inviteNow.get("invite")||/^room-/i.test(inviteNow.get("v")||""))return;}catch(e){}
+  saveName();
+  var code=String(sget("room")||"").trim().toUpperCase()||String((function(){try{return localStorage.getItem("kp_last_shared_room")||""}catch(e){return ""}})()).trim().toUpperCase();
   if(!code){el("controw").style.display="none";roomMsg("Сохранённая комната не найдена.");return}
   roomMsg("Проверяем комнату…");
   try{
     await withTimeout(authP,12000,"auth-timeout");
+    if(!UID)throw new Error("Не удалось подтвердить аккаунт. Обновите страницу и попробуйте ещё раз.");
     var snap=await withTimeout(db.collection("rooms").doc(code).get(),12000,"firestore-timeout");
     var members=snap.exists?(snap.data().members||[]):[];
     if(!snap.exists||members.indexOf(UID)<0){el("controw").style.display="none";roomMsg("Эта комната больше недоступна. Можно создать новую или войти по коду.");return}
+    sset("room",code);
     enterRoom(code,members);
     showBlockRoom();
     window.scrollTo({top:0,behavior:"smooth"});
@@ -2066,7 +2069,8 @@ function showLobby(){
   stopListen();
   el("lobby").style.display="";el("game").style.display="none";
   el("myname").value=sget("nm1");
-  el("controw").style.display=(sget("room")&&db)?"":"none";
+  var savedPairRoom=String(sget("room")||"").trim()||String((function(){try{return localStorage.getItem("kp_last_shared_room")||""}catch(e){return ""}})()).trim();
+  el("controw").style.display=(savedPairRoom&&db)?"":"none";
   /* Clear both lobby and game messages so the global loading overlay cannot
      remain visible because of stale text in the hidden game panel. */
   var lobbyMessage=el("rmsg2"),gameMessage=el("gmsg");
