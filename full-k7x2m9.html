@@ -2893,13 +2893,16 @@ function showSafariInviteCodeHandoff(code,inviteToken){
  var status=document.createElement("p");status.setAttribute("role","status");status.setAttribute("aria-live","polite");status.style.cssText="display:none;margin:11px auto 0;padding:10px 12px;border-radius:12px;background:#FFF;color:#795568;font-size:12px;line-height:1.45;overflow-wrap:anywhere";
  join.onclick=async function(){
    join.disabled=true;join.textContent="Подключаемся…";status.style.display="block";status.textContent="Проверяем приглашение и подключаем вас к комнате…";
+   if(window.naedineRoomLoadingShow)window.naedineRoomLoadingShow("Подключаемся к комнате…","Проверяем приглашение и открываем вашу общую комнату 💗");
    try{
      var joined=inviteToken?await openSharedRoomInvite(code,inviteToken):await joinRoomByCode(code);
      if(joined&&ROOM&&String(ROOM.id).toUpperCase()===code){
+       if(window.naedineRoomLoadingHide)window.naedineRoomLoadingHide();
        status.textContent="Комната открыта 💗";note.remove();showBlockRoom();window.scrollTo({top:0,behavior:"instant"});roomMsg("");return;
      }
      throw new Error("Не удалось подтвердить вход в эту комнату. Нажмите кнопку ещё раз или попросите создать новое приглашение.");
    }catch(error){
+     if(window.naedineRoomLoadingHide)window.naedineRoomLoadingHide();
      console.error("Safari invite handoff failed",error);
      status.textContent=(error&&error.message)||"Не удалось подключиться. Проверьте интернет и попробуйте ещё раз.";
      join.disabled=false;join.textContent="Попробовать ещё раз";
@@ -3681,6 +3684,8 @@ answerGuess=async function(choice,button){
       document.body.appendChild(banner);
     }
     var hideTimer=null;
+    var title=banner.querySelector(".room-loading-panel>span:nth-child(2)");
+    var subtitle=banner.querySelector(".room-loading-sub");
     function show(){
       if(hideTimer){clearTimeout(hideTimer);hideTimer=null}
       banner.classList.add("is-visible");
@@ -3689,6 +3694,12 @@ answerGuess=async function(choice,button){
       if(hideTimer)clearTimeout(hideTimer);
       hideTimer=setTimeout(function(){banner.classList.remove("is-visible");hideTimer=null},220);
     }
+    window.naedineRoomLoadingShow=function(main,sub){
+      if(title&&main)title.textContent=main;
+      if(subtitle&&sub)subtitle.textContent=sub;
+      show();
+    };
+    window.naedineRoomLoadingHide=hide;
     function sync(){
       var a=document.getElementById("rmsg2"),b=document.getElementById("gmsg");
       var msg=((a&&a.textContent)||"")+" "+((b&&b.textContent)||"");
