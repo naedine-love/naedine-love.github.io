@@ -1522,7 +1522,7 @@ try{if(typeof firebase!=="undefined"){
 try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}
 function applyTelegramAccess(data){
   var blocks=data&&data.blocks||{};
-  if(!data||data.ok!==true||!(data.access==="subscriber"||data.access==="couple"||data.status==="verified")||[3,4,5,6,7].some(function(n){return !Array.isArray(blocks[n])||blocks[n].length===0})){
+  if(!data||data.ok!==true||!(data.access==="subscriber"||(MODE==="room"&&data.access==="couple")||data.status==="verified")||[3,4,5,6,7].some(function(n){return !Array.isArray(blocks[n])||blocks[n].length===0})){
     revokeUnverifiedTelegramAccess();
     throw new Error("telegram_access_not_confirmed");
   }
@@ -1693,8 +1693,8 @@ function revokeUnverifiedTelegramAccess(){
   updateOverview();chips();
 }
 function restoreTelegramAccess(){
-  /* Проверяем право доступа именно для текущей комнаты и Firebase UID. */
-  telegramApi("/api/telegram/access",{roomCode:currentTelegramRoomCode()}).then(applyTelegramAccess).catch(function(error){
+  /* Проверяем право доступа именно для текущего режима, комнаты и Firebase UID. */
+  return telegramApi("/api/telegram/access",{roomCode:currentTelegramRoomCode()}).then(applyTelegramAccess).catch(function(error){
     /* A definite 403 must revoke the warm local cache; transient errors keep it. */
     if(error&&(error.code==="telegram_not_linked"||error.code==="not_subscribed"||error.code==="not_room_member")){
       revokeUnverifiedTelegramAccess();
@@ -2045,7 +2045,10 @@ function saveJourneyPosition(){
   try{localStorage.setItem(journeyPositionKey(MODE),JSON.stringify({block:blk,index:i,updatedAt:Date.now()}))}catch(e){}
 }
 function startGame(mode,resume){
-  MODE=mode;el("lobby").style.display="none";el("game").style.display="";
+  MODE=mode;
+  if(mode!=="room"){FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];[3,4,5,6,7].forEach(function(n){B[n]=[]});try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}}
+  var roomActions=el("roomActions");if(roomActions)roomActions.style.display=mode==="room"?"":"none";
+  el("lobby").style.display="none";el("game").style.display="";
   el("roombar").style.display=mode==="room"?"":"none";
   if(mode==="room")el("rshow").textContent=ROOM.id;
   el("lead2").textContent=mode==="room"?"Отвечайте каждый на своём телефоне. Ответы откроются, когда вы оба завершите блок.":"Вытягивайте карточку и отвечайте оба — письменно или вслух. Потом обменяйтесь ответами.";
@@ -3325,6 +3328,13 @@ answerGuess=async function(choice,button){
   // Refresh only the room data: do not reload the document / bounce to the lobby.
   var rb=document.getElementById("roomRefresh");
   if(rb){var fresh=rb.cloneNode(true);rb.parentNode.replaceChild(fresh,rb);fresh.addEventListener("click",async function(){
+    if(MODE!=="room"){
+      fresh.disabled=true;fresh.textContent="↻ Обновляем…";
+      try{await withTimeout(authP,12000,"auth-timeout");revokeUnverifiedTelegramAccess();await restoreTelegramAccess();chips();showBlockRoom();roomMsg("Доступ обновлён 💗");}
+      catch(e){roomMsg("Не удалось обновить доступ. Попробуйте ещё раз.");}
+      finally{fresh.disabled=false;fresh.textContent="↻ Обновить"}
+      return;
+    }
     var code=ROOM&&ROOM.id;
     if(!code){roomMsg("Сначала откройте комнату.");return}
     fresh.disabled=true;fresh.textContent="↻ Обновляем…";
