@@ -2859,7 +2859,7 @@ function isTelegramInviteWebView(){
     || typeof window.TelegramWebviewProxyProto!=="undefined"
     || !!(window.Telegram&&window.Telegram.WebApp);
 }
-function showTelegramInviteHandoff(code){
+function showTelegramInviteHandoff(code,inviteToken){
   showLobby();
   var note=document.getElementById("telegramInviteHandoff");
   if(!note){
@@ -2869,7 +2869,7 @@ function showTelegramInviteHandoff(code){
     var lobby=document.getElementById("lobby");
     if(lobby)lobby.insertBefore(note,lobby.firstChild);
   }
-  var target=location.origin+"/full-k7x2m9.html?room="+encodeURIComponent(code)+"&v=room-"+encodeURIComponent(code);
+  var target=location.origin+"/full-k7x2m9.html?room="+encodeURIComponent(code)+"&v=room-"+encodeURIComponent(code)+(inviteToken?"&invite="+encodeURIComponent(inviteToken):"");
   note.innerHTML="";
   var message=document.createElement("div");
   message.textContent="Приглашение готово. Нажмите ниже, чтобы открыть именно эту комнату в браузере Safari.";
@@ -2881,18 +2881,18 @@ function showTelegramInviteHandoff(code){
 }
 
 /* Safari fallback: show the room code and let the invitee join deliberately. */
-function showSafariInviteCodeHandoff(code){
+function showSafariInviteCodeHandoff(code,inviteToken){
  code=String(code||"").trim().toUpperCase();if(!code)return;showLobby();
  var note=document.getElementById("naedineInviteCodeHandoff");
  if(!note){note=document.createElement("section");note.id="naedineInviteCodeHandoff";note.style.cssText="margin:12px auto 18px;padding:17px 16px;max-width:520px;border:1px solid #E8CCD7;border-radius:20px;background:linear-gradient(145deg,#FFFCFC,#F8EAF0);color:#795568;text-align:center;box-shadow:0 5px 16px rgba(145,83,111,.08)";var lobby=document.getElementById("lobby");if(lobby)lobby.insertBefore(note,lobby.firstChild)}
  note.innerHTML="";
  var heading=document.createElement("strong");heading.textContent="Вас пригласили в комнату ❤️";heading.style.cssText="display:block;font-size:16px;margin-bottom:5px";
- var description=document.createElement("p");description.textContent="Скопируйте код комнаты и нажмите «Войти по этому коду». Вы подключитесь к уже созданной комнате.";description.style.cssText="margin:0 auto 12px;max-width:38ch;font-size:13px;line-height:1.45;color:#8A727D";
+ var description=document.createElement("p");description.textContent="Нажмите одну кнопку — и сразу попадёте в вашу общую комнату. Код сохранён на случай, если понадобится.";description.style.cssText="margin:0 auto 12px;max-width:38ch;font-size:13px;line-height:1.45;color:#8A727D";
  var codeBox=document.createElement("div");codeBox.textContent=code;codeBox.style.cssText="padding:12px 10px;margin:0 auto 10px;border:1px dashed #D9AFC0;border-radius:13px;background:#FFF;color:#704B5B;font-size:21px;font-weight:800;letter-spacing:.09em";
  var copy=document.createElement("button");copy.type="button";copy.textContent="Скопировать код";copy.style.cssText="width:100%;min-height:43px;padding:10px 14px;border:1px solid #E5C5D3;border-radius:13px;background:#FFF;color:#795568;font:700 13px Manrope,system-ui,sans-serif";
  copy.onclick=async function(){var ok=false;try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(code);ok=true}}catch(e){}if(!ok){var field=document.createElement("textarea");field.value=code;field.style.cssText="position:fixed;left:-9999px;top:0";document.body.appendChild(field);field.focus();field.select();try{ok=document.execCommand("copy")}catch(e){}field.remove()}copy.textContent=ok?"Код скопирован 💗":"Выделите код и скопируйте вручную"};
- var join=document.createElement("button");join.type="button";join.textContent="Войти по этому коду";join.style.cssText="display:block;width:100%;min-height:46px;margin-top:9px;padding:11px 14px;border:0;border-radius:13px;background:#527D6E;color:#FFF;font:800 14px Manrope,system-ui,sans-serif";
- join.onclick=async function(){join.disabled=true;join.textContent="Подключаемся…";var input=document.getElementById("rcode");if(input)input.value=code;var joined=await joinRoomByCode(code);if(joined&&ROOM&&ROOM.id===code){note.remove();showBlockRoom();window.scrollTo({top:0,behavior:"instant"});roomMsg("")}else{join.disabled=false;join.textContent="Попробовать ещё раз"}};
+ var join=document.createElement("button");join.type="button";join.textContent="Войти в нашу комнату 💗";join.style.cssText="display:block;width:100%;min-height:46px;margin-top:9px;padding:11px 14px;border:0;border-radius:13px;background:#527D6E;color:#FFF;font:800 14px Manrope,system-ui,sans-serif";
+ join.onclick=async function(){join.disabled=true;join.textContent="Подключаемся…";var input=document.getElementById("rcode");if(input)input.value=code;var joined=false;try{joined=inviteToken?await openSharedRoomInvite(code,inviteToken):await joinRoomByCode(code)}catch(error){console.error("Invite handoff failed",error);roomMsg(errText(error)||"Не удалось подключиться. Попробуйте ещё раз.")}if(joined&&ROOM&&ROOM.id===code){note.remove();showBlockRoom();window.scrollTo({top:0,behavior:"instant"});roomMsg("")}else{join.disabled=false;join.textContent="Попробовать ещё раз"}};
  note.appendChild(heading);note.appendChild(description);note.appendChild(codeBox);note.appendChild(copy);note.appendChild(join);var input=document.getElementById("rcode");if(input)input.value=code;
 }
 /* После обновления всегда показываем главное меню.
