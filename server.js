@@ -222,8 +222,17 @@ function subscriptionKeyboard(nonce) {
     [{ text: "✓ Я подписался", callback_data: "check_" + nonce }]
   ] };
 }
-function returnKeyboard() {
-  return { inline_keyboard: [[{ text: "♡ Продолжить наше путешествие", url: "https://naedine-love.github.io/" }]] };
+function returnKeyboard(returnUrl) {
+  const safeUrl = safeTelegramReturnUrl(returnUrl);
+  return { inline_keyboard: [[{ text: "♡ Вернуться в свою комнату", url: safeUrl }]] };
+}
+function safeTelegramReturnUrl(value) {
+  const fallback = "https://naedine-love.github.io/full-k7x2m9.html";
+  try {
+    const url = new URL(String(value || ""), fallback);
+    if (url.origin !== "https://naedine-love.github.io" || url.pathname !== "/full-k7x2m9.html") return fallback;
+    return url.toString();
+  } catch (_error) { return fallback; }
 }
 
 
@@ -384,7 +393,10 @@ app.post("/api/telegram/start", async (req, res) => {
     const deviceKeyHash = /^[a-f0-9]{64}$/i.test(deviceKey) ? sha256(deviceKey) : null;
     const expiresAt = Date.now() + SESSION_TTL_MS;
     await getFirestore().collection("telegramLoginSessions").doc(nonce).set({
-      uid: user.uid, deviceKeyHash, status: "pending", createdAt: FieldValue.serverTimestamp(),
+      uid: user.uid, deviceKeyHash,
+      roomCode: String(req.body && req.body.roomCode || "").trim().toUpperCase(),
+      returnUrl: safeTelegramReturnUrl(req.body && req.body.returnUrl),
+      status: "pending", createdAt: FieldValue.serverTimestamp(),
       expiresAt
     });
     return res.json({ ok: true, sessionId: nonce, botUrl: "https://t.me/NaedineAccessBot?start=" + nonce });
@@ -479,7 +491,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
       await grantAccess(snap.data().uid, telegramUser);
       await grantDeviceAccess(snap.data().deviceKeyHash, telegramUser, snap.data().uid);
       await ref.set({ status: "verified", telegramId: String(telegramUser.id), verifiedAt: FieldValue.serverTimestamp() }, { merge: true });
-      await sendBotMessage(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
+      await sendBotMessage(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard(snap.data().returnUrl));
       return;
     }
 
@@ -529,7 +541,7 @@ app.post("/telegram/webhook/" + WEBHOOK_KEY, async (req, res) => {
     }
     await grantAccess(snap.data().uid, from);
     await ref.set({ status: "verified", telegramId: String(from.id), verifiedAt: FieldValue.serverTimestamp() }, { merge: true });
-    await sendBotMessage(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard());
+    await sendBotMessage(chatId, "💗 Вы уже подписаны! Все оставшиеся темы «Наедине» для вас открыты. Продолжайте отвечать, делиться сокровенным и узнавать друг друга ещё ближе. ♡", returnKeyboard(snap.data().returnUrl));
   } catch (error) {
     console.error("Telegram webhook error:", error.message);
   }
