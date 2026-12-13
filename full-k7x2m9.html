@@ -1533,6 +1533,7 @@ function applyTelegramAccess(data){
   updateOverview();chips();
   if(ROOM&&MODE==="room")syncCoupleData(false);
 }
+function currentTelegramRoomCode(){return MODE==="room"&&ROOM&&ROOM.id?ROOM.id:"";}
 function deviceAccessKey(){
   try{
     var key=localStorage.getItem("kp_device_access_key");
@@ -1627,7 +1628,7 @@ function startTelegramBotFlow(){
   }catch(e){telegramWindow=null}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
-  telegramApi("/api/telegram/start",{roomCode:ROOM&&ROOM.id||""}).then(function(data){
+  telegramApi("/api/telegram/start",{roomCode:currentTelegramRoomCode()}).then(function(data){
     if(!data||!data.botUrl||!data.sessionId)throw new Error("telegram_start_response_incomplete");
     try{sessionStorage.setItem("kp_pending_telegram_session",JSON.stringify({sessionId:data.sessionId,startedAt:Date.now()}))}catch(e){}
     button.textContent="Ожидаем подтверждение…";
@@ -1664,7 +1665,7 @@ function pollTelegramStatus(sessionId,attempt){
     el("paywallNote").textContent="Время ожидания истекло. Вернитесь в комнату и нажмите «Подписаться на Telegram» ещё раз.";
     var b=el("paywallUnlock");b.disabled=false;b.textContent="♡ Подписаться на Telegram";return;
   }
-  telegramApi("/api/telegram/status",{sessionId:sessionId,roomCode:ROOM&&ROOM.id||""}).then(function(data){
+  telegramApi("/api/telegram/status",{sessionId:sessionId,roomCode:currentTelegramRoomCode()}).then(function(data){
     if(data.status==="verified"){
       clearPendingTelegramSession();
       applyTelegramAccess(data);closePaywall();roomMsg("Подписка подтверждена! Все 17 блоков открыты 💗");
@@ -1693,7 +1694,7 @@ function revokeUnverifiedTelegramAccess(){
 }
 function restoreTelegramAccess(){
   /* Проверяем право доступа именно для текущей комнаты и Firebase UID. */
-  telegramApi("/api/telegram/access",{roomCode:ROOM&&ROOM.id||""}).then(applyTelegramAccess).catch(function(error){
+  telegramApi("/api/telegram/access",{roomCode:currentTelegramRoomCode()}).then(applyTelegramAccess).catch(function(error){
     /* A definite 403 must revoke the warm local cache; transient errors keep it. */
     if(error&&(error.code==="telegram_not_linked"||error.code==="not_subscribed"||error.code==="not_room_member")){
       revokeUnverifiedTelegramAccess();
@@ -2093,7 +2094,7 @@ function openBlock(n){
        Never trust a previously cached FULL flag after room/device changes. */
     if(!FULL)showPaywall();
     else roomMsg("Проверяем подписку…");
-    telegramApi("/api/telegram/access",{roomCode:ROOM&&ROOM.id||""}).then(function(data){
+    telegramApi("/api/telegram/access",{roomCode:currentTelegramRoomCode()}).then(function(data){
       applyTelegramAccess(data);
       closePaywall();
       roomMsg("");
