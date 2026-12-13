@@ -1452,7 +1452,7 @@ app.post("/api/room-transfer/create", async (req, res) => {
       return sendError(res, 409, "invalid_room_members", "Состав комнаты некорректен.");
     }
     const transferToken = crypto.randomBytes(32).toString("base64url");
-    const expiresAt = Date.now() + 5 * 60 * 1000;
+    const expiresAt = Date.now() + 30 * 60 * 1000;
     await db.collection("roomTransfers").doc(sha256(transferToken)).create({
       uid: user.uid,
       roomCode,
