@@ -2904,8 +2904,8 @@ authP.then(async function(){
   if(incomingRoom){
     var incomingInvite="";
     try{incomingInvite=new URLSearchParams(location.search).get("invite")||""}catch(e){}
-    if(isTelegramInviteWebView()){showTelegramInviteHandoff(incomingRoom);return;}
-    if(!isTelegramInviteWebView()){showSafariInviteCodeHandoff(incomingRoom);return;}
+    if(isTelegramInviteWebView()){showTelegramInviteHandoff(incomingRoom,incomingInvite);return;}
+    if(!isTelegramInviteWebView()){showSafariInviteCodeHandoff(incomingRoom,incomingInvite);return;}
     /* An explicit invitation always takes precedence over any room left on this
        device. Pin its code before async auth/join work so no reload recovery or
        stale local state can reopen the previous room during the handoff. */
@@ -2964,8 +2964,8 @@ window.addEventListener("pageshow",function(event){
   incoming=String(incoming).trim().toUpperCase();
   var incomingInvite="";
   try{incomingInvite=new URLSearchParams(location.search).get("invite")||""}catch(e){}
-  if(isTelegramInviteWebView()){showTelegramInviteHandoff(incoming);return;}
-   if(!isTelegramInviteWebView()){showSafariInviteCodeHandoff(incoming);return;}
+  if(isTelegramInviteWebView()){showTelegramInviteHandoff(incoming,incomingInvite);return;}
+   if(!isTelegramInviteWebView()){showSafariInviteCodeHandoff(incoming,incomingInvite);return;}
   if(ROOM&&ROOM.id===incoming&&MODE==="room")return;
   try{sset("room",incoming);sessionStorage.setItem("naedine_invite_room",incoming)}catch(e){}
   showLobby();
