@@ -1679,7 +1679,9 @@ function pollTelegramStatus(sessionId,attempt){
           showBlockRoom();
           window.scrollTo({top:0,behavior:"instant"});
         }else{
-          showLobby();
+          /* В режиме одного телефона остаёмся в текущей игре после возврата из Telegram. */
+          showBlockRoom();
+          window.scrollTo({top:0,behavior:"instant"});
         }
       }).catch(function(){
         revokeUnverifiedTelegramAccess();
