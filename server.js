@@ -1549,7 +1549,7 @@ app.post("/api/rooms/invite", async (req, res) => {
   const roomCode = String(req.body && req.body.roomCode || "").trim().toUpperCase();
   if (!validRoomCode(roomCode)) return sendError(res, 400, "invalid_room_code", "Некорректный код комнаты.");
   try {
-    const db = admin.firestore();
+    const db = getFirestore();
     const roomRef = db.collection("rooms").doc(roomCode);
     const room = await roomRef.get();
     if (!room.exists || !(room.data().members || []).includes(user.uid)) {
@@ -1560,7 +1560,7 @@ app.post("/api/rooms/invite", async (req, res) => {
     const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
     await db.collection("roomInvites").doc(inviteHash(token)).create({
       roomCode, ownerUid: user.uid, participantUid, expiresAt,
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
+      createdAt: FieldValue.serverTimestamp()
     });
     return res.json({ ok: true, token, expiresAt });
   } catch (error) {
@@ -1574,7 +1574,7 @@ app.post("/api/rooms/redeem", async (req, res) => {
   const token = String(req.body && req.body.token || "");
   if (token.length < 40 || token.length > 100) return sendError(res, 400, "invalid_invite", "Ссылка-приглашение некорректна.");
   try {
-    const db = admin.firestore();
+    const db = getFirestore();
     const inviteRef = db.collection("roomInvites").doc(inviteHash(token));
     const result = await db.runTransaction(async (tx) => {
       const inviteSnap = await tx.get(inviteRef);
@@ -1608,7 +1608,7 @@ app.post("/api/rooms/redeem", async (req, res) => {
       tx.update(roomRef, { members: [invite.ownerUid, invite.participantUid] });
       return { roomCode: invite.roomCode, participantUid: invite.participantUid };
     });
-    const customToken = await admin.auth().createCustomToken(result.participantUid);
+    const customToken = await getAuth().createCustomToken(result.participantUid);
     return res.json({ ok: true, roomCode: result.roomCode, customToken });
   } catch (error) {
     const code = error.code || "invite_redeem_failed";
