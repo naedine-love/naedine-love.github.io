@@ -1577,6 +1577,18 @@ async function openSharedRoomInvite(roomCode,inviteToken){
   if(!joined)throw new Error("Не удалось открыть комнату по приглашению.");
   return true;
 }
+async function openSharedRoomTransfer(roomCode,transferToken){
+  await withTimeout(authP,12000,"auth-timeout");
+  var data=await roomInviteApi("/api/room-transfer/redeem",{token:transferToken},false);
+  if(!data||data.ok!==true||!data.customToken||String(data.roomCode).toUpperCase()!==String(roomCode).toUpperCase()){
+    throw new Error("Ссылка возврата не соответствует этой комнате. Вернитесь в Telegram и запросите новую ссылку.");
+  }
+  var credential=await firebase.auth().signInWithCustomToken(data.customToken);
+  UID=credential.user.uid;
+  var joined=await joinRoomByCode(roomCode);
+  if(!joined)throw new Error("Не удалось восстановить доступ к комнате.");
+  return true;
+}
 function telegramApi(path,telegramData){
   var request=authP.then(function(){
     if(!firebase||!firebase.auth().currentUser)throw new Error("auth_required");
@@ -1641,7 +1653,7 @@ function startTelegramBotFlow(){
   }catch(e){}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
-  (async function(){var c=currentTelegramRoomCode();var returnUrl=new URL(location.href);if(c){var issued=await roomInviteApi("/api/rooms/invite",{roomCode:c},true);if(!issued||issued.ok!==true||!issued.token)throw new Error("Не удалось подготовить возврат в комнату. Попробуйте ещё раз.");returnUrl.searchParams.set("room",c);returnUrl.searchParams.set("invite",issued.token);returnUrl.searchParams.set("v","room-"+c);returnUrl.searchParams.delete("returnRoom");}return telegramApi("/api/telegram/start",{roomCode:c,returnUrl:returnUrl.toString()})})().then(function(data){
+  (async function(){var c=currentTelegramRoomCode();var returnUrl=new URL(location.href);if(c){var issued=await roomInviteApi("/api/room-transfer/create",{roomCode:c},true);if(!issued||issued.ok!==true||!issued.transferToken)throw new Error("Не удалось подготовить возврат в комнату. Попробуйте ещё раз.");returnUrl.searchParams.set("room",c);returnUrl.searchParams.set("transfer",issued.transferToken);returnUrl.searchParams.delete("invite");returnUrl.searchParams.delete("returnRoom");returnUrl.searchParams.set("v","room-"+c);}return telegramApi("/api/telegram/start",{roomCode:c,returnUrl:returnUrl.toString()})})().then(function(data){
     if(!data||!data.botUrl||!data.sessionId)throw new Error("telegram_start_response_incomplete");
     try{sessionStorage.setItem("kp_pending_telegram_session",JSON.stringify({sessionId:data.sessionId,startedAt:Date.now()}))}catch(e){}
     button.textContent="Ожидаем подтверждение…";
@@ -2967,10 +2979,27 @@ authP.then(async function(){
   var incomingRoom="";
   try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||"";if(!incomingRoom){var carried=inviteParams.get("v")||"";var carriedMatch=carried.match(/^room-([A-Za-z0-9-]+)$/i);if(carriedMatch)incomingRoom=carriedMatch[1]}if(!incomingRoom){var pathMatch=location.pathname.match(/\/room\/([A-Za-z0-9-]+)\/?$/);if(pathMatch)incomingRoom=decodeURIComponent(pathMatch[1])}}catch(e){}
   if(incomingRoom){
-    var incomingInvite="";
-    try{incomingInvite=new URLSearchParams(location.search).get("invite")||""}catch(e){}
+    var incomingInvite="",incomingTransfer="";
+    try{var incomingParams=new URLSearchParams(location.search);incomingInvite=incomingParams.get("invite")||"";incomingTransfer=incomingParams.get("transfer")||""}catch(e){}
     if(isTelegramInviteWebView()){showTelegramInviteHandoff(incomingRoom,incomingInvite);return;}
     if(!isTelegramInviteWebView()){
+      if(incomingTransfer){
+        roomMsg("Возвращаем вас в вашу комнату 💗");
+        if(window.naedineRoomLoadingShow)window.naedineRoomLoadingShow("Возвращаемся в комнату…","Восстанавливаем ваш доступ к общей комнате 💗");
+        (async function(){
+          try{
+            var restored=await openSharedRoomTransfer(incomingRoom,incomingTransfer);
+            if(!restored||!ROOM||String(ROOM.id).toUpperCase()!==String(incomingRoom).toUpperCase())throw new Error("Не удалось подтвердить возврат в комнату.");
+            if(window.naedineRoomLoadingHide)window.naedineRoomLoadingHide();
+            roomMsg("");showBlockRoom();window.scrollTo({top:0,behavior:"instant"});
+          }catch(transferError){
+            if(window.naedineRoomLoadingHide)window.naedineRoomLoadingHide();
+            roomMsg("");console.error("Safari room transfer return failed",transferError);
+            showSafariInviteCodeHandoff(incomingRoom,"");
+          }
+        })();
+        return;
+      }
       if(incomingInvite){
         roomMsg("Подключаемся к комнате… Проверяем приглашение и открываем вашу общую комнату 💗");
         if(window.naedineRoomLoadingShow)window.naedineRoomLoadingShow("Подключаемся к комнате…","Проверяем приглашение и открываем вашу общую комнату 💗");
