@@ -1641,7 +1641,7 @@ function startTelegramBotFlow(){
   }catch(e){}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
-  telegramApi("/api/telegram/start",{roomCode:currentTelegramRoomCode(),returnUrl:(function(){var u=new URL(location.href);var c=currentTelegramRoomCode();if(c)u.searchParams.set("returnRoom",c);return u.toString()})()}).then(function(data){
+  (async function(){var c=currentTelegramRoomCode();var returnUrl=new URL(location.href);if(c){var issued=await roomInviteApi("/api/rooms/invite",{roomCode:c},true);if(!issued||issued.ok!==true||!issued.token)throw new Error("Не удалось подготовить возврат в комнату. Попробуйте ещё раз.");returnUrl.searchParams.set("room",c);returnUrl.searchParams.set("invite",issued.token);returnUrl.searchParams.set("v","room-"+c);returnUrl.searchParams.delete("returnRoom");}return telegramApi("/api/telegram/start",{roomCode:c,returnUrl:returnUrl.toString()})})().then(function(data){
     if(!data||!data.botUrl||!data.sessionId)throw new Error("telegram_start_response_incomplete");
     try{sessionStorage.setItem("kp_pending_telegram_session",JSON.stringify({sessionId:data.sessionId,startedAt:Date.now()}))}catch(e){}
     button.textContent="Ожидаем подтверждение…";
