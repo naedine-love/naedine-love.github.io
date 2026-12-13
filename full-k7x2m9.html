@@ -2046,8 +2046,8 @@ function saveJourneyPosition(){
 }
 function startGame(mode,resume){
   MODE=mode;
-  if(mode!=="room"){FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];[3,4,5,6,7].forEach(function(n){B[n]=[]});try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}}
-  var roomActions=el("roomActions");if(roomActions)roomActions.style.display=mode==="room"?"":"none";
+  if(mode!=="room"){FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];[3,4,5,6,7].forEach(function(n){B[n]=[]});try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}}if(mode!=="room")authP.then(restoreTelegramAccess).catch(function(){});
+  var roomActions=el("roomActions");if(roomActions)roomActions.style.display="";var roomShare=el("roomShareAgain");if(roomShare)roomShare.style.display=mode==="room"?"":"none";
   el("lobby").style.display="none";el("game").style.display="";
   el("roombar").style.display=mode==="room"?"":"none";
   if(mode==="room")el("rshow").textContent=ROOM.id;
