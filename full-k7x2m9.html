@@ -1629,10 +1629,15 @@ function startTelegramBotFlow(){
   /* Сохраняем режим и позицию игры на случай, если Android/iOS вернёт пользователя
      из Telegram через полную перезагрузку страницы или повторное открытие PWA. */
   try{
-    sessionStorage.setItem("kp_return_to_game_after_telegram",JSON.stringify({
+    var returnState={
       mode:MODE||"local",roomCode:(ROOM&&MODE==="room")?ROOM.id:"",
-      block:blk||1,index:i||0,startedAt:Date.now()
-    }));
+      block:Number(blk)||1,index:Number(i)||0,
+      url:location.href,pathname:location.pathname+location.search+location.hash,
+      startedAt:Date.now()
+    };
+    var returnJson=JSON.stringify(returnState);
+    localStorage.setItem("kp_return_to_game_after_telegram",returnJson);
+    sessionStorage.setItem("kp_return_to_game_after_telegram",returnJson);
   }catch(e){}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
@@ -3001,8 +3006,16 @@ authP.then(async function(){
   }
   /* Восстанавливаем игру после возврата из Telegram, даже если браузер пересоздал вкладку. */
   try{
-    var returnGame=JSON.parse(sessionStorage.getItem("kp_return_to_game_after_telegram")||"null");
-    if(returnGame&&returnGame.startedAt&&Date.now()-returnGame.startedAt<10*60*1000){
+    /* Маркер хранится в localStorage, а не только в sessionStorage:
+       Telegram может вернуть пользователя в новую вкладку/перезапущенный браузер. */
+    var returnRaw=localStorage.getItem("kp_return_to_game_after_telegram")||sessionStorage.getItem("kp_return_to_game_after_telegram")||"";
+    var returnGame=returnRaw?JSON.parse(returnRaw):null;
+    if(returnGame&&returnGame.startedAt&&Date.now()-returnGame.startedAt<30*60*1000){
+      if(returnGame.url&&returnGame.pathname&&(location.pathname+location.search+location.hash)!==returnGame.pathname){
+        location.replace(returnGame.url);
+        return;
+      }
+      localStorage.removeItem("kp_return_to_game_after_telegram");
       sessionStorage.removeItem("kp_return_to_game_after_telegram");
       if(returnGame.mode==="local"&&!incomingRoom){
         if(Number.isInteger(returnGame.block)&&Number.isInteger(returnGame.index)){
@@ -3011,7 +3024,10 @@ authP.then(async function(){
         startGame("local",true);
         return;
       }
-    }else if(returnGame){sessionStorage.removeItem("kp_return_to_game_after_telegram");}
+    }else if(returnGame){
+      localStorage.removeItem("kp_return_to_game_after_telegram");
+      sessionStorage.removeItem("kp_return_to_game_after_telegram");
+    }
   }catch(e){}
   var savedRoom=sget("room");
   if(!savedRoom||!db)return;
