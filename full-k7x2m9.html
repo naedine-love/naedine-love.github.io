@@ -1544,6 +1544,38 @@ function deviceAccessKey(){
     return key;
   }catch(e){return ""}
 }
+
+function roomInviteApi(path,payload,authenticated){
+  var authReady=authenticated?authP.then(function(){
+    if(!firebase||!firebase.auth().currentUser)throw new Error("auth_required");
+    return firebase.auth().currentUser.getIdToken(true);
+  }):Promise.resolve("");
+  var request=authReady.then(function(token){
+    var headers={"Content-Type":"application/json"};
+    if(token)headers.Authorization="Bearer "+token;
+    return fetch(ACCESS_API_URL+path,{method:"POST",headers:headers,body:JSON.stringify(payload||{})});
+  }).then(function(response){return response.json().then(function(data){
+    if(!response.ok){var error=new Error(data.message||"Не удалось обработать приглашение.");error.code=data.code||"room_invite_failed";throw error}
+    return data;
+  })});
+  return new Promise(function(resolve,reject){
+    var settled=false;
+    var timer=setTimeout(function(){if(!settled){settled=true;var error=new Error("Сервер приглашений не ответил. Проверьте интернет и попробуйте ещё раз.");error.code="room_invite_timeout";reject(error)}},20000);
+    request.then(function(value){if(!settled){settled=true;clearTimeout(timer);resolve(value)}},function(error){if(!settled){settled=true;clearTimeout(timer);reject(error)}});
+  });
+}
+async function openSharedRoomInvite(roomCode,inviteToken){
+  await withTimeout(authP,12000,"auth-timeout");
+  var data=await roomInviteApi("/api/rooms/redeem",{token:inviteToken},false);
+  if(!data||data.ok!==true||!data.customToken||String(data.roomCode).toUpperCase()!==String(roomCode).toUpperCase()){
+    throw new Error("Приглашение не соответствует этой комнате. Попросите отправить новую ссылку.");
+  }
+  var credential=await firebase.auth().signInWithCustomToken(data.customToken);
+  UID=credential.user.uid;
+  var joined=await joinRoomByCode(roomCode);
+  if(!joined)throw new Error("Не удалось открыть комнату по приглашению.");
+  return true;
+}
 function telegramApi(path,telegramData){
   var request=authP.then(function(){
     if(!firebase||!firebase.auth().currentUser)throw new Error("auth_required");
@@ -1845,35 +1877,51 @@ async function copyRoomCode(){
   }
 }
 el("roomCodeCopy").onclick=copyRoomCode;
+
 async function inviteToRoom(){
-  var code=el("roomCodeValue").textContent.trim();
+  var code=el("roomCodeValue").textContent.trim().toUpperCase();
   if(!code)return;
-  var inviteUrl=new URL(location.href);
-  inviteUrl.searchParams.set("room",code);
-  /* Telegram's iOS browser handoff may drop room= but preserve v=. Carry
-     the invite code in both parameters so Safari can still recover it. */
-  inviteUrl.searchParams.set("v","room-"+code);
-  inviteUrl.hash="";
-  var site=inviteUrl.href;
-  var message="Давай пройдём «Наедине» вместе ❤️\nЯ уже создал(а) нашу комнату!\n\nНажми на ссылку — она сразу откроет нашу комнату, код вводить не нужно 💗\n\n"+site+"\n\nКод комнаты на всякий случай: "+code;
-  var data={title:"Наедине — приглашение в нашу комнату",text:message};
-  if(navigator.share){
-    try{await navigator.share(data);el("roomCodeStatus").textContent="Приглашение готово к отправке 💗"}
-    catch(e){if(e&&e.name!=="AbortError")el("roomCodeStatus").textContent="Не удалось открыть меню отправки. Скопируйте приглашение вручную."}
-    return;
-  }
+  var button=el("roomCodeInvite");
+  var oldText=button.textContent;
+  button.disabled=true;button.textContent="Готовим приглашение…";
+  el("roomCodeStatus").textContent="Создаём защищённую ссылку для вашей комнаты…";
+  try{
+    var issued=await roomInviteApi("/api/rooms/invite",{roomCode:code},true);
+    if(!issued||issued.ok!==true||!issued.token)throw new Error("Сервер не выдал ссылку приглашения.");
+    var inviteUrl=new URL(location.href);
+    inviteUrl.searchParams.set("room",code);
+    inviteUrl.searchParams.set("invite",issued.token);
+    inviteUrl.searchParams.set("v","room-"+code);
+    inviteUrl.hash="";
+    var site=inviteUrl.href;
+    var message="Давай пройдём «Наедине» вместе ❤️\nЯ уже создал(а) нашу комнату!\n\nНажми на ссылку — она откроет нашу общую комнату и в Telegram, и в Safari 💗\n\n"+site+"\n\nКод комнаты на всякий случай: "+code;
+    var data={title:"Наедине — приглашение в нашу комнату",text:message};
+    if(navigator.share){
+      try{await navigator.share(data);el("roomCodeStatus").textContent="Приглашение готово к отправке 💗";button.textContent="Отправлено 💗"}
+      catch(e){if(e&&e.name==="AbortError"){el("roomCodeStatus").textContent="Отправку отменили. Нажмите ещё раз, чтобы поделиться ссылкой.";button.textContent=oldText}
+        else{await copyInviteMessage(message,button);}}
+    }else{
+      await copyInviteMessage(message,button);
+    }
+  }catch(e){
+    console.error("Room invite link creation failed:",e);
+    el("roomCodeStatus").textContent=(e&&e.message)||"Не удалось подготовить приглашение. Попробуйте ещё раз.";
+    button.textContent=oldText;
+  }finally{button.disabled=false;}
+}
+async function copyInviteMessage(message,button){
   try{
     if(navigator.clipboard&&navigator.clipboard.writeText)await navigator.clipboard.writeText(message);
     else throw new Error("clipboard-unavailable");
-    el("roomCodeStatus").textContent="Приглашение с кодом и ссылкой скопировано. Отправьте его партнёру 💗";
-    el("roomCodeInvite").textContent="Скопировано! 💗";
+    el("roomCodeStatus").textContent="Защищённая ссылка-приглашение скопирована. Отправьте её партнёру 💗";
+    button.textContent="Скопировано! 💗";
   }catch(e){
     var field=document.createElement("textarea");field.value=message;field.style.position="fixed";field.style.opacity="0";
     document.body.appendChild(field);field.select();
     var ok=false;try{ok=document.execCommand("copy")}catch(ignore){}
     field.remove();
-    el("roomCodeStatus").textContent=ok?"Приглашение с кодом и ссылкой скопировано. Отправьте его партнёру 💗":"Не удалось скопировать автоматически. Скопируйте код и ссылку отдельно.";
-    if(ok)el("roomCodeInvite").textContent="Скопировано! 💗";
+    el("roomCodeStatus").textContent=ok?"Защищённая ссылка-приглашение скопирована. Отправьте её партнёру 💗":"Не удалось скопировать автоматически. Скопируйте ссылку из сообщения вручную.";
+    if(ok)button.textContent="Скопировано! 💗";
   }
 }
 el("roomCodeInvite").onclick=inviteToRoom;
@@ -2838,7 +2886,9 @@ authP.then(async function(){
   var incomingRoom="";
   try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||"";if(!incomingRoom){var carried=inviteParams.get("v")||"";var carriedMatch=carried.match(/^room-([A-Za-z0-9-]+)$/i);if(carriedMatch)incomingRoom=carriedMatch[1]}if(!incomingRoom){var pathMatch=location.pathname.match(/\/room\/([A-Za-z0-9-]+)\/?$/);if(pathMatch)incomingRoom=decodeURIComponent(pathMatch[1])}}catch(e){}
   if(incomingRoom){
-    if(isTelegramInviteWebView()){showTelegramInviteHandoff(incomingRoom);return;}
+    var incomingInvite="";
+    try{incomingInvite=new URLSearchParams(location.search).get("invite")||""}catch(e){}
+    if(!incomingInvite&&isTelegramInviteWebView()){showTelegramInviteHandoff(incomingRoom);return;}
     /* An explicit invitation always takes precedence over any room left on this
        device. Pin its code before async auth/join work so no reload recovery or
        stale local state can reopen the previous room during the handoff. */
@@ -2849,7 +2899,9 @@ authP.then(async function(){
       if(previousSavedRoom&&previousSavedRoom!==incomingRoom)sessionStorage.setItem("naedine_previous_room",previousSavedRoom);
       sset("room",incomingRoom);
     }catch(e){}
-    var joined=await joinRoomByCode(incomingRoom);
+    var joined=false;
+    if(incomingInvite)joined=await openSharedRoomInvite(incomingRoom,incomingInvite);
+    else joined=await joinRoomByCode(incomingRoom);
     if(joined&&ROOM&&ROOM.id===incomingRoom){
       try{sessionStorage.removeItem("naedine_invite_room");sessionStorage.removeItem("naedine_previous_room")}catch(e){}
       showBlockRoom();
@@ -2893,13 +2945,16 @@ window.addEventListener("pageshow",function(event){
   }catch(e){}
   if(!incoming)return;
   incoming=String(incoming).trim().toUpperCase();
-  if(isTelegramInviteWebView()){showTelegramInviteHandoff(incoming);return;}
+  var incomingInvite="";
+  try{incomingInvite=new URLSearchParams(location.search).get("invite")||""}catch(e){}
+  if(!incomingInvite&&isTelegramInviteWebView()){showTelegramInviteHandoff(incoming);return;}
   if(ROOM&&ROOM.id===incoming&&MODE==="room")return;
   try{sset("room",incoming);sessionStorage.setItem("naedine_invite_room",incoming)}catch(e){}
   showLobby();
   el("controw").style.display="none";
   roomMsg("Открываем вашу комнату…");
-  joinRoomByCode(incoming).then(function(joined){
+  var openPromise=incomingInvite?openSharedRoomInvite(incoming,incomingInvite):joinRoomByCode(incoming);
+  openPromise.then(function(joined){
     if(joined&&ROOM&&ROOM.id===incoming){
       try{sessionStorage.removeItem("naedine_invite_room")}catch(e){}
       showBlockRoom();window.scrollTo({top:0,behavior:"instant"});roomMsg("");
