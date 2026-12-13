@@ -1533,6 +1533,92 @@ async function configureWebhook(attempt = 0) {
     return false;
   }
 }
+
+/* Shared invitation identity: the same bearer invite maps Telegram WebView and Safari
+   to one Firebase UID, so one human cannot consume both room slots. */
+function validRoomCode(value) {
+  return typeof value === "string" && /^[A-Z0-9]{4}(?:-[A-Z0-9]{4}){2}$/.test(value);
+}
+function inviteHash(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
+app.post("/api/rooms/invite", async (req, res) => {
+  if (!firebaseReady) return sendError(res, 503, "firebase_not_configured", "Сервер комнаты ещё не настроен.");
+  const user = await firebaseUser(req, res);
+  if (!user) return;
+  const roomCode = String(req.body && req.body.roomCode || "").trim().toUpperCase();
+  if (!validRoomCode(roomCode)) return sendError(res, 400, "invalid_room_code", "Некорректный код комнаты.");
+  try {
+    const db = admin.firestore();
+    const roomRef = db.collection("rooms").doc(roomCode);
+    const room = await roomRef.get();
+    if (!room.exists || !(room.data().members || []).includes(user.uid)) {
+      return sendError(res, 403, "room_owner_required", "Создать приглашение может только участник этой комнаты.");
+    }
+    const token = crypto.randomBytes(32).toString("base64url");
+    const participantUid = "naedine_" + crypto.randomBytes(18).toString("hex");
+    const expiresAt = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    await db.collection("roomInvites").doc(inviteHash(token)).create({
+      roomCode, ownerUid: user.uid, participantUid, expiresAt,
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    return res.json({ ok: true, token, expiresAt });
+  } catch (error) {
+    console.error("Room invite creation failed:", error.message);
+    return sendError(res, 500, "room_invite_create_failed", "Не удалось подготовить приглашение. Попробуйте ещё раз.");
+  }
+});
+
+app.post("/api/rooms/redeem", async (req, res) => {
+  if (!firebaseReady) return sendError(res, 503, "firebase_not_configured", "Сервер комнаты ещё не настроен.");
+  const token = String(req.body && req.body.token || "");
+  if (token.length < 40 || token.length > 100) return sendError(res, 400, "invalid_invite", "Ссылка-приглашение некорректна.");
+  try {
+    const db = admin.firestore();
+    const inviteRef = db.collection("roomInvites").doc(inviteHash(token));
+    const result = await db.runTransaction(async (tx) => {
+      const inviteSnap = await tx.get(inviteRef);
+      if (!inviteSnap.exists) {
+        const error = new Error("Приглашение не найдено или уже недействительно.");
+        error.code = "invite_not_found";
+        throw error;
+      }
+      const invite = inviteSnap.data();
+      if (!invite.expiresAt || invite.expiresAt < Date.now()) {
+        const error = new Error("Срок действия приглашения истёк. Попросите отправить новую ссылку.");
+        error.code = "invite_expired";
+        throw error;
+      }
+      const roomRef = db.collection("rooms").doc(invite.roomCode);
+      const roomSnap = await tx.get(roomRef);
+      if (!roomSnap.exists) {
+        const error = new Error("Комната больше не существует.");
+        error.code = "room_not_found";
+        throw error;
+      }
+      const members = Array.isArray(roomSnap.data().members) ? roomSnap.data().members : [];
+      if (members.includes(invite.participantUid)) {
+        return { roomCode: invite.roomCode, participantUid: invite.participantUid };
+      }
+      if (members.length !== 1 || members[0] !== invite.ownerUid) {
+        const error = new Error("В этой комнате уже есть второй участник. Попросите владельца создать новую комнату.");
+        error.code = "room_full";
+        throw error;
+      }
+      tx.update(roomRef, { members: [invite.ownerUid, invite.participantUid] });
+      return { roomCode: invite.roomCode, participantUid: invite.participantUid };
+    });
+    const customToken = await admin.auth().createCustomToken(result.participantUid);
+    return res.json({ ok: true, roomCode: result.roomCode, customToken });
+  } catch (error) {
+    const code = error.code || "invite_redeem_failed";
+    const status = code === "invite_not_found" || code === "invite_expired" ? 404
+      : code === "room_full" ? 409 : code === "room_not_found" ? 404 : 500;
+    if (status === 500) console.error("Room invite redemption failed:", error.message);
+    return sendError(res, status, code, error.message || "Не удалось открыть приглашение.");
+  }
+});
+
 app.listen(process.env.PORT || 10000, "0.0.0.0", () => {
   console.log("Naedine Telegram access API started");
   configureWebhook(0);
