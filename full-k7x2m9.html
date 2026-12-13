@@ -2879,6 +2879,22 @@ function showTelegramInviteHandoff(code){
   link.style.cssText="display:block;margin:12px auto 0;padding:12px 16px;max-width:270px;border-radius:14px;background:#E9C4D2;color:#704B5B;text-decoration:none;font-weight:800";
   note.appendChild(message);note.appendChild(link);
 }
+
+/* Safari fallback: show the room code and let the invitee join deliberately. */
+function showSafariInviteCodeHandoff(code){
+ code=String(code||"").trim().toUpperCase();if(!code)return;showLobby();
+ var note=document.getElementById("naedineInviteCodeHandoff");
+ if(!note){note=document.createElement("section");note.id="naedineInviteCodeHandoff";note.style.cssText="margin:12px auto 18px;padding:17px 16px;max-width:520px;border:1px solid #E8CCD7;border-radius:20px;background:linear-gradient(145deg,#FFFCFC,#F8EAF0);color:#795568;text-align:center;box-shadow:0 5px 16px rgba(145,83,111,.08)";var lobby=document.getElementById("lobby");if(lobby)lobby.insertBefore(note,lobby.firstChild)}
+ note.innerHTML="";
+ var heading=document.createElement("strong");heading.textContent="Вас пригласили в комнату ❤️";heading.style.cssText="display:block;font-size:16px;margin-bottom:5px";
+ var description=document.createElement("p");description.textContent="Скопируйте код комнаты и нажмите «Войти по этому коду». Вы подключитесь к уже созданной комнате.";description.style.cssText="margin:0 auto 12px;max-width:38ch;font-size:13px;line-height:1.45;color:#8A727D";
+ var codeBox=document.createElement("div");codeBox.textContent=code;codeBox.style.cssText="padding:12px 10px;margin:0 auto 10px;border:1px dashed #D9AFC0;border-radius:13px;background:#FFF;color:#704B5B;font-size:21px;font-weight:800;letter-spacing:.09em";
+ var copy=document.createElement("button");copy.type="button";copy.textContent="Скопировать код";copy.style.cssText="width:100%;min-height:43px;padding:10px 14px;border:1px solid #E5C5D3;border-radius:13px;background:#FFF;color:#795568;font:700 13px Manrope,system-ui,sans-serif";
+ copy.onclick=async function(){var ok=false;try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(code);ok=true}}catch(e){}if(!ok){var field=document.createElement("textarea");field.value=code;field.style.cssText="position:fixed;left:-9999px;top:0";document.body.appendChild(field);field.focus();field.select();try{ok=document.execCommand("copy")}catch(e){}field.remove()}copy.textContent=ok?"Код скопирован 💗":"Выделите код и скопируйте вручную"};
+ var join=document.createElement("button");join.type="button";join.textContent="Войти по этому коду";join.style.cssText="display:block;width:100%;min-height:46px;margin-top:9px;padding:11px 14px;border:0;border-radius:13px;background:#527D6E;color:#FFF;font:800 14px Manrope,system-ui,sans-serif";
+ join.onclick=async function(){join.disabled=true;join.textContent="Подключаемся…";var input=document.getElementById("rcode");if(input)input.value=code;var joined=await joinRoomByCode(code);if(joined&&ROOM&&ROOM.id===code){note.remove();showBlockRoom();window.scrollTo({top:0,behavior:"instant"});roomMsg("")}else{join.disabled=false;join.textContent="Попробовать ещё раз"}};
+ note.appendChild(heading);note.appendChild(description);note.appendChild(codeBox);note.appendChild(copy);note.appendChild(join);var input=document.getElementById("rcode");if(input)input.value=code;
+}
 /* После обновления всегда показываем главное меню.
    Сохранённую комнату проверяем отдельно: она открывается только по нажатию кнопки возврата. */
 authP.then(async function(){
@@ -2889,6 +2905,7 @@ authP.then(async function(){
     var incomingInvite="";
     try{incomingInvite=new URLSearchParams(location.search).get("invite")||""}catch(e){}
     if(!incomingInvite&&isTelegramInviteWebView()){showTelegramInviteHandoff(incomingRoom);return;}
+    if(!isTelegramInviteWebView()){showSafariInviteCodeHandoff(incomingRoom);return;}
     /* An explicit invitation always takes precedence over any room left on this
        device. Pin its code before async auth/join work so no reload recovery or
        stale local state can reopen the previous room during the handoff. */
@@ -2948,6 +2965,7 @@ window.addEventListener("pageshow",function(event){
   var incomingInvite="";
   try{incomingInvite=new URLSearchParams(location.search).get("invite")||""}catch(e){}
   if(!incomingInvite&&isTelegramInviteWebView()){showTelegramInviteHandoff(incoming);return;}
+   if(!isTelegramInviteWebView()){showSafariInviteCodeHandoff(incoming);return;}
   if(ROOM&&ROOM.id===incoming&&MODE==="room")return;
   try{sset("room",incoming);sessionStorage.setItem("naedine_invite_room",incoming)}catch(e){}
   showLobby();
