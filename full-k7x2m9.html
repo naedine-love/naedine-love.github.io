@@ -3298,6 +3298,8 @@ answerGuess=async function(choice,button){
         FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];
         [3,4,5,6,7].forEach(function(n){B[n]=[]});
         try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}
+        updateOverview();chips();
+        authP.then(function(){return restoreTelegramAccess()}).catch(function(){revokeUnverifiedTelegramAccess()});
         var rb=document.getElementById("roombar");if(rb)rb.style.display="none";
         var modal=document.getElementById("roomCodeModal");if(modal){modal.classList.remove("show");modal.hidden=true;modal.setAttribute("aria-hidden","true")}
         var tools=document.getElementById("coupleTools");
