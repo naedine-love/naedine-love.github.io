@@ -2792,6 +2792,28 @@ el("suggestionForm").addEventListener("submit",function(e){
 })();
 authP.then(restoreTelegramAccess).catch(function(){});
 window.addEventListener("pagehide",function(){if(MODE==="room")writePresence(false)});
+/* Do not claim the invite slot inside Telegram's embedded browser.
+   iOS Safari has a separate anonymous Firebase identity; joining here first
+   would consume the second participant slot before Safari opens the same link. */
+function isTelegramInviteWebView(){
+  var ua="";try{ua=navigator.userAgent||""}catch(e){}
+  return /Telegram/i.test(ua)
+    || typeof window.TelegramWebviewProxy!=="undefined"
+    || typeof window.TelegramWebviewProxyProto!=="undefined"
+    || !!(window.Telegram&&window.Telegram.WebApp);
+}
+function showTelegramInviteHandoff(){
+  showLobby();
+  var note=document.getElementById("telegramInviteHandoff");
+  if(!note){
+    note=document.createElement("div");
+    note.id="telegramInviteHandoff";
+    note.style.cssText="margin:14px auto;padding:15px 17px;max-width:520px;border:1px solid #E8CCD7;border-radius:18px;background:#FFF8FA;color:#80596A;font:600 14px/1.5 Manrope,system-ui,sans-serif;text-align:center;box-shadow:0 4px 12px rgba(145,83,111,.08)";
+    var lobby=document.getElementById("lobby");
+    if(lobby)lobby.insertBefore(note,lobby.firstChild);
+  }
+  note.textContent="Чтобы открыть приглашение в правильной комнате, нажмите в Telegram «Открыть в браузере» и продолжите в Safari. Пока не нажимайте кнопки создания или входа в комнату здесь.";
+}
 /* После обновления всегда показываем главное меню.
    Сохранённую комнату проверяем отдельно: она открывается только по нажатию кнопки возврата. */
 authP.then(async function(){
@@ -2799,6 +2821,7 @@ authP.then(async function(){
   var incomingRoom="";
   try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||"";if(!incomingRoom){var carried=inviteParams.get("v")||"";var carriedMatch=carried.match(/^room-([A-Za-z0-9-]+)$/i);if(carriedMatch)incomingRoom=carriedMatch[1]}if(!incomingRoom){var pathMatch=location.pathname.match(/\/room\/([A-Za-z0-9-]+)\/?$/);if(pathMatch)incomingRoom=decodeURIComponent(pathMatch[1])}}catch(e){}
   if(incomingRoom){
+    if(isTelegramInviteWebView()){showTelegramInviteHandoff();return;}
     /* An explicit invitation always takes precedence over any room left on this
        device. Pin its code before async auth/join work so no reload recovery or
        stale local state can reopen the previous room during the handoff. */
@@ -2853,6 +2876,7 @@ window.addEventListener("pageshow",function(event){
   }catch(e){}
   if(!incoming)return;
   incoming=String(incoming).trim().toUpperCase();
+  if(isTelegramInviteWebView()){showTelegramInviteHandoff();return;}
   if(ROOM&&ROOM.id===incoming&&MODE==="room")return;
   try{sset("room",incoming);sessionStorage.setItem("naedine_invite_room",incoming)}catch(e){}
   showLobby();
