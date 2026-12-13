@@ -2849,7 +2849,7 @@ window.addEventListener("pageshow",function(event){
     var params=new URLSearchParams(location.search);
     incoming=params.get("room")||params.get("r")||"";
     if(!incoming){var carried=params.get("v")||"",match=carried.match(/^room-([A-Za-z0-9-]+)$/i);if(match)incoming=match[1]}
-    if(!incoming){var path=location.pathname.match(/^\\/room\\/([A-Za-z0-9-]+)\\/?$/);if(path)incoming=path[1]}
+    if(!incoming){var path=location.pathname.match(/^\/room\/([A-Za-z0-9-]+)\/?$/);if(path)incoming=path[1]}
   }catch(e){}
   if(!incoming)return;
   incoming=String(incoming).trim().toUpperCase();
