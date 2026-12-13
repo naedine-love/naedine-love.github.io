@@ -3577,30 +3577,45 @@ answerGuess=async function(choice,button){
 @keyframes naedineRoomSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#naedineRoomLoading{transition:none}#naedineRoomLoading .room-loading-spinner{animation:none}}
 </style>
-<script id="naedine-room-loading-banner-v2">
+<script id="naedine-room-loading-banner-v3">
 (function(){
   if(window.__naedineRoomLoadingBannerBound)return;
   window.__naedineRoomLoadingBannerBound=true;
-  var banner=document.createElement("div");
-  banner.id="naedineRoomLoading";banner.setAttribute("role","status");banner.setAttribute("aria-live","polite");
-  banner.innerHTML='<div class="room-loading-panel"><span class="room-loading-spinner" aria-hidden="true"></span><span>Подключаемся к комнате…</span><span class="room-loading-sub">Пожалуйста, подождите немного 💗</span></div>';
-  document.body.appendChild(banner);
-  var timer=null;
-  function show(){if(timer){clearTimeout(timer);timer=null}banner.classList.add("is-visible")}
-  function hide(){if(timer)clearTimeout(timer);timer=setTimeout(function(){banner.classList.remove("is-visible");timer=null},180)}
-  if(typeof window.joinRoomByCode==="function"){
-    var originalJoinRoomByCode=window.joinRoomByCode;
-    window.joinRoomByCode=async function(code){
-      if(!String(code||"").trim())return originalJoinRoomByCode.apply(this,arguments);
-      show();
-      try{return await originalJoinRoomByCode.apply(this,arguments)}
-      finally{hide()}
-    };
+  function init(){
+    var banner=document.getElementById("naedineRoomLoading");
+    if(!banner){
+      banner=document.createElement("div");
+      banner.id="naedineRoomLoading";
+      banner.setAttribute("role","status");
+      banner.setAttribute("aria-live","polite");
+      banner.innerHTML='<div class="room-loading-panel"><span class="room-loading-spinner" aria-hidden="true"></span><span>Подключаемся к комнате…</span><span class="room-loading-sub">Пожалуйста, подождите немного 💗</span></div>';
+      document.body.appendChild(banner);
+    }
+    var hideTimer=null;
+    function show(){
+      if(hideTimer){clearTimeout(hideTimer);hideTimer=null}
+      banner.classList.add("is-visible");
+    }
+    function hide(){
+      if(hideTimer)clearTimeout(hideTimer);
+      hideTimer=setTimeout(function(){banner.classList.remove("is-visible");hideTimer=null},220);
+    }
+    function sync(){
+      var a=document.getElementById("rmsg2"),b=document.getElementById("gmsg");
+      var msg=((a&&a.textContent)||"")+" "+((b&&b.textContent)||"");
+      if(/Подключаемся к комнате|Открываем вашу комнату|Проверяем код|готовим переход/i.test(msg))show();
+      else hide();
+    }
+    ["rmsg2","gmsg"].forEach(function(id){
+      var node=document.getElementById(id);
+      if(node&&window.MutationObserver){
+        new MutationObserver(sync).observe(node,{childList:true,subtree:true,characterData:true});
+      }
+    });
+    sync();
+    window.addEventListener("pageshow",function(){setTimeout(sync,0)});
   }
-  var createButton=document.getElementById("rcreate");
-  if(createButton&&typeof createButton.onclick==="function"){
-    var originalCreateHandler=createButton.onclick;
-    createButton.onclick=async function(){show();try{return await originalCreateHandler.apply(this,arguments)}finally{hide()}};
-  }
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
+  else init();
 })();
 </script>
