@@ -1589,29 +1589,7 @@ function startTelegramBotFlow(){
     telegramWindow=window.open("about:blank","_blank");
     if(telegramWindow){
       telegramWindow.document.open();
-      telegramWindow.document.write('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FFFFFF"><title>Наедине</title><style>*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#fff;font-family:Manrope,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#806274}body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}.wait{text-align:center;max-width:320px}.heart{font-size:30px;color:#bd879c;margin-bottom:14px}.brand{font-size:15px;font-weight:700;letter-spacing:.08em;color:#9a7487;margin-bottom:18px}.message{font-size:16px;font-weight:600;line-height:1.5}.hint{font-size:13px;color:#a18d98;margin-top:9px}.spinner{width:24px;height:24px;margin:22px auto 0;border:2px solid #f0e2e8;border-top-color:#bd879c;border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}</style></head><body><main class="wait"><div class="heart">♡</div><div class="brand">НАЕДИНЕ</div><div class="message">Подготавливаем переход в Telegram…</div><div class="hint">Пожалуйста, подождите пару секунд</div><div class="spinner" aria-label="Загрузка"></div></main><style id="naedine-room-connecting-overlay-style">
-#naedineRoomConnecting{position:fixed;inset:0;z-index:99999;display:none;align-items:center;justify-content:center;padding:24px;background:rgba(248,238,233,.58);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-#naedineRoomConnecting.show{display:flex}
-#naedineRoomConnecting .panel{width:min(88vw,330px);padding:24px 20px 21px;border:1px solid #EBD5DC;border-radius:22px;background:#FFFBF9;box-shadow:0 12px 36px rgba(112,75,85,.16);text-align:center;color:#795565;font:700 14px/1.45 Manrope,system-ui,sans-serif}
-#naedineRoomConnecting .spinner{width:34px;height:34px;margin:0 auto 13px;border:3px solid #F0DDE3;border-top-color:#C987A0;border-radius:50%;animation:naedineSpin .8s linear infinite}
-#naedineRoomConnecting .sub{display:block;margin-top:5px;color:#9A858D;font-size:12px;font-weight:500}
-@keyframes naedineSpin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#naedineRoomConnecting .spinner{animation:none}}
-</style>
-<div id="naedineRoomConnecting" aria-live="polite" aria-hidden="true"><div class="panel"><div class="spinner"></div><span>Подключаемся к комнате…</span><span class="sub">Пожалуйста, подождите немного 💗</span></div></div>
-<script id="naedine-room-connecting-overlay">
-(function(){
-  var overlay=document.getElementById("naedineRoomConnecting");
-  var base=roomMsg;
-  roomMsg=function(message){
-    base(message);
-    var show=!!message&&(/Подключаемся к комнате|Открываем вашу комнату|Проверяем подписку/.test(String(message)));
-    if(overlay){overlay.classList.toggle("show",show);overlay.setAttribute("aria-hidden",show?"false":"true");}
-  };
-})();
-</script>
-
-</body></html>');
+      telegramWindow.document.write('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FFFFFF"><title>Наедине</title><style>*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#fff;font-family:Manrope,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#806274}body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}.wait{text-align:center;max-width:320px}.heart{font-size:30px;color:#bd879c;margin-bottom:14px}.brand{font-size:15px;font-weight:700;letter-spacing:.08em;color:#9a7487;margin-bottom:18px}.message{font-size:16px;font-weight:600;line-height:1.5}.hint{font-size:13px;color:#a18d98;margin-top:9px}.spinner{width:24px;height:24px;margin:22px auto 0;border:2px solid #f0e2e8;border-top-color:#bd879c;border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}</style></head><body><main class="wait"><div class="heart">♡</div><div class="brand">НАЕДИНЕ</div><div class="message">Подготавливаем переход в Telegram…</div><div class="hint">Пожалуйста, подождите пару секунд</div><div class="spinner" aria-label="Загрузка"></div></main></body></html>');
       telegramWindow.document.close();
     }
   }catch(e){telegramWindow=null}
@@ -2911,7 +2889,7 @@ window.addEventListener("pageshow",function(event){
   }catch(e){}
   if(!incoming)return;
   incoming=String(incoming).trim().toUpperCase();
-  if(isTelegramInviteWebView()){showTelegramInviteHandoff(incomingRoom);return;}
+  if(isTelegramInviteWebView()){showTelegramInviteHandoff(incoming);return;}
   if(ROOM&&ROOM.id===incoming&&MODE==="room")return;
   try{sset("room",incoming);sessionStorage.setItem("naedine_invite_room",incoming)}catch(e){}
   showLobby();
@@ -3576,43 +3554,40 @@ answerGuess=async function(choice,button){
 </style>
 
 
-<style id="naedine-room-loading-banner-v1">
+<style id="naedine-room-loading-banner-v2">
 #naedineRoomLoading{
-  position:fixed;z-index:99999;top:calc(env(safe-area-inset-top,0px) + 12px);left:50%;
-  transform:translateX(-50%) translateY(-10px);width:max-content;max-width:calc(100vw - 28px);
-  display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:11px 16px;
-  border:1px solid #E8CAD7;border-radius:16px;
-  background:linear-gradient(135deg,rgba(255,253,252,.98),rgba(247,229,237,.98));
-  color:#795568;box-shadow:0 8px 26px rgba(111,72,91,.16);
-  font:600 13px/1.35 Manrope,system-ui,sans-serif;
-  opacity:0;visibility:hidden;pointer-events:none;
-  transition:opacity .2s ease,transform .2s ease,visibility .2s;
+  position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;
+  box-sizing:border-box;padding:24px;background:rgba(248,238,233,.62);
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s;
+  color:#795568;font:600 14px/1.45 Manrope,system-ui,sans-serif;text-align:center;
 }
-#naedineRoomLoading.is-visible{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+#naedineRoomLoading.is-visible{opacity:1;visibility:visible}
+#naedineRoomLoading .room-loading-panel{
+  width:min(88vw,330px);box-sizing:border-box;padding:25px 20px 22px;
+  border:1px solid #EBD5DC;border-radius:22px;background:#FFFBF9;
+  box-shadow:0 12px 36px rgba(112,75,85,.16)
+}
 #naedineRoomLoading .room-loading-spinner{
-  width:17px;height:17px;flex:0 0 17px;border:2px solid #E8CAD7;border-top-color:#A96F89;
-  border-radius:50%;animation:naedineRoomSpin .8s linear infinite;
+  width:34px;height:34px;display:block;margin:0 auto 13px;
+  border:3px solid #F0DDE3;border-top-color:#C987A0;border-radius:50%;
+  animation:naedineRoomSpin .8s linear infinite
 }
+#naedineRoomLoading .room-loading-sub{display:block;margin-top:5px;color:#9A858D;font-size:12px;font-weight:500}
 @keyframes naedineRoomSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#naedineRoomLoading{transition:none}#naedineRoomLoading .room-loading-spinner{animation:none}}
 </style>
-<script id="naedine-room-loading-banner-v1">
+<script id="naedine-room-loading-banner-v2">
 (function(){
   if(window.__naedineRoomLoadingBannerBound)return;
   window.__naedineRoomLoadingBannerBound=true;
   var banner=document.createElement("div");
   banner.id="naedineRoomLoading";banner.setAttribute("role","status");banner.setAttribute("aria-live","polite");
-  banner.innerHTML='<span class="room-loading-spinner" aria-hidden="true"></span><span>Загружаем комнату…</span>';
+  banner.innerHTML='<div class="room-loading-panel"><span class="room-loading-spinner" aria-hidden="true"></span><span>Подключаемся к комнате…</span><span class="room-loading-sub">Пожалуйста, подождите немного 💗</span></div>';
   document.body.appendChild(banner);
   var timer=null;
-  function show(){
-    if(timer){clearTimeout(timer);timer=null}
-    banner.classList.add("is-visible");
-  }
-  function hide(){
-    if(timer)clearTimeout(timer);
-    timer=setTimeout(function(){banner.classList.remove("is-visible");timer=null},180);
-  }
+  function show(){if(timer){clearTimeout(timer);timer=null}banner.classList.add("is-visible")}
+  function hide(){if(timer)clearTimeout(timer);timer=setTimeout(function(){banner.classList.remove("is-visible");timer=null},180)}
   if(typeof window.joinRoomByCode==="function"){
     var originalJoinRoomByCode=window.joinRoomByCode;
     window.joinRoomByCode=async function(code){
@@ -3622,15 +3597,10 @@ answerGuess=async function(choice,button){
       finally{hide()}
     };
   }
-  // Also cover the initial room-creation flow, before the room screen appears.
   var createButton=document.getElementById("rcreate");
   if(createButton&&typeof createButton.onclick==="function"){
     var originalCreateHandler=createButton.onclick;
-    createButton.onclick=async function(){
-      show();
-      try{return await originalCreateHandler.apply(this,arguments)}
-      finally{hide()}
-    };
+    createButton.onclick=async function(){show();try{return await originalCreateHandler.apply(this,arguments)}finally{hide()}};
   }
 })();
 </script>
