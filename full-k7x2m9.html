@@ -3028,11 +3028,11 @@ window.addEventListener("pageshow",function(event){
 (function(){
   // Reload preserves the active room; explicit invite links remain one-tap.
   var navType="";try{navType=performance.getEntriesByType("navigation")[0].type}catch(e){}
-  var activeRoomReload=navType==="reload"&&sget("room");
+  var activeRoomReload=""; // Не восстанавливаем старую комнату после обычного обновления страницы.
   var refreshBtn=document.createElement("button");refreshBtn.type="button";refreshBtn.id="roomRefresh";refreshBtn.className="link";refreshBtn.textContent="↻ Обновить";
   var shareBtn=document.createElement("button");shareBtn.type="button";shareBtn.id="roomShareAgain";shareBtn.className="link";shareBtn.textContent="Поделиться";
   var bar=el("roombar");var topbar=document.querySelector("#game .topbar");var actions=document.createElement("div");actions.id="roomActions";actions.className="room-actions";actions.appendChild(shareBtn);actions.appendChild(refreshBtn);if(topbar){var back=el("back");if(back&&back.nextSibling)topbar.insertBefore(actions,back.nextSibling);else topbar.appendChild(actions);if(bar&&topbar.nextSibling!==bar)topbar.parentNode.insertBefore(bar,topbar.nextSibling)}
-  refreshBtn.addEventListener("click",function(){if(ROOM){try{sessionStorage.setItem("naedine_reload_room",ROOM.id)}catch(e){}location.reload()}});
+  refreshBtn.addEventListener("click",async function(){if(MODE==="local"){refreshBtn.disabled=true;refreshBtn.textContent="↻ Проверяем…";try{await authP;revokeUnverifiedTelegramAccess();await restoreTelegramAccess();chips();showBlockRoom();roomMsg(FULL?"Подписка подтверждена 💗":"Подписка не найдена. Проверьте подписку на Telegram.");}catch(e){revokeUnverifiedTelegramAccess();roomMsg("Не удалось проверить подписку. Попробуйте ещё раз.");}finally{refreshBtn.disabled=false;refreshBtn.textContent="↻ Обновить"}return;}if(MODE==="room"&&ROOM){try{sessionStorage.setItem("naedine_reload_room",ROOM.id)}catch(e){}location.reload()}});
   shareBtn.addEventListener("click",function(){if(ROOM){el("roomCodeValue").textContent=ROOM.id;inviteToRoom()}});
   var originalInvite=inviteToRoom;
   inviteToRoom=async function(){
@@ -3755,5 +3755,37 @@ answerGuess=async function(choice,button){
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
   else init();
+})();
+</script>
+
+
+<style id="naedine-disable-native-pull-refresh">html,body{overscroll-behavior-y:none!important}</style>
+<script id="naedine-local-subscription-and-refresh-fix-v2">
+(function(){
+  /* Локальная игра проверяет только личную подписку: roomCode не передаём. */
+  var baseRestore=window.restoreTelegramAccess;
+  if(typeof baseRestore==="function"){
+    window.restoreTelegramAccess=function(){
+      if(window.MODE==="local"){
+        return telegramApi("/api/telegram/access",{}).then(function(data){
+          if(data&&data.access==="couple")throw new Error("local_mode_cannot_use_couple_access");
+          return applyTelegramAccess(data);
+        }).catch(function(error){revokeUnverifiedTelegramAccess();throw error;});
+      }
+      return baseRestore.apply(this,arguments);
+    };
+  }
+  /* Android Chrome: не позволяем жесту вниз перезагрузить страницу.
+     Это также не даст браузеру восстановить последнюю комнату вдвоём. */
+  var startY=0,tracking=false;
+  document.addEventListener("touchstart",function(e){
+    if(window.MODE!=="local"||e.touches.length!==1)return;
+    startY=e.touches[0].clientY;tracking=window.scrollY<=0;
+  },{passive:true,capture:true});
+  document.addEventListener("touchmove",function(e){
+    if(window.MODE!=="local"||!tracking||e.touches.length!==1)return;
+    if(e.touches[0].clientY>startY+3&&window.scrollY<=0){if(e.cancelable)e.preventDefault();}
+  },{passive:false,capture:true});
+  document.addEventListener("touchend",function(){tracking=false;},{passive:true,capture:true});
 })();
 </script>
