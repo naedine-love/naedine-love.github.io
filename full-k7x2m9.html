@@ -1626,6 +1626,14 @@ function startTelegramBotFlow(){
       telegramWindow.document.close();
     }
   }catch(e){telegramWindow=null}
+  /* Сохраняем режим и позицию игры на случай, если Android/iOS вернёт пользователя
+     из Telegram через полную перезагрузку страницы или повторное открытие PWA. */
+  try{
+    sessionStorage.setItem("kp_return_to_game_after_telegram",JSON.stringify({
+      mode:MODE||"local",roomCode:(ROOM&&MODE==="room")?ROOM.id:"",
+      block:blk||1,index:i||0,startedAt:Date.now()
+    }));
+  }catch(e){}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
   telegramApi("/api/telegram/start",{roomCode:currentTelegramRoomCode()}).then(function(data){
@@ -2991,6 +2999,20 @@ authP.then(async function(){
     showLobby();
     return;
   }
+  /* Восстанавливаем игру после возврата из Telegram, даже если браузер пересоздал вкладку. */
+  try{
+    var returnGame=JSON.parse(sessionStorage.getItem("kp_return_to_game_after_telegram")||"null");
+    if(returnGame&&returnGame.startedAt&&Date.now()-returnGame.startedAt<10*60*1000){
+      sessionStorage.removeItem("kp_return_to_game_after_telegram");
+      if(returnGame.mode==="local"&&!incomingRoom){
+        if(Number.isInteger(returnGame.block)&&Number.isInteger(returnGame.index)){
+          localStorage.setItem("naedine_journey_local",JSON.stringify({block:Math.max(1,Math.min(7,returnGame.block)),index:Math.max(0,returnGame.index),updatedAt:Date.now()}));
+        }
+        startGame("local",true);
+        return;
+      }
+    }else if(returnGame){sessionStorage.removeItem("kp_return_to_game_after_telegram");}
+  }catch(e){}
   var savedRoom=sget("room");
   if(!savedRoom||!db)return;
   try{
