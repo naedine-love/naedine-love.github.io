@@ -1641,7 +1641,7 @@ function startTelegramBotFlow(){
   }catch(e){}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
-  telegramApi("/api/telegram/start",{roomCode:currentTelegramRoomCode(),returnUrl:location.href}).then(function(data){
+  telegramApi("/api/telegram/start",{roomCode:currentTelegramRoomCode(),returnUrl:(function(){var u=new URL(location.href);var c=currentTelegramRoomCode();if(c)u.searchParams.set("returnRoom",c);return u.toString()})()}).then(function(data){
     if(!data||!data.botUrl||!data.sessionId)throw new Error("telegram_start_response_incomplete");
     try{sessionStorage.setItem("kp_pending_telegram_session",JSON.stringify({sessionId:data.sessionId,startedAt:Date.now()}))}catch(e){}
     button.textContent="Ожидаем подтверждение…";
@@ -2944,6 +2944,26 @@ function showSafariInviteCodeHandoff(code,inviteToken){
    Сохранённую комнату проверяем отдельно: она открывается только по нажатию кнопки возврата. */
 authP.then(async function(){
   showLobby();
+  var returnRoom="";
+  try{returnRoom=String(new URLSearchParams(location.search).get("returnRoom")||"").trim().toUpperCase()}catch(e){}
+  if(returnRoom){
+    roomMsg("Возвращаем вас в комнату…");
+    (async function(){
+      try{
+        await withTimeout(authP,12000,"auth-timeout");
+        var returnSnap=await withTimeout(db.collection("rooms").doc(returnRoom).get(),12000,"firestore-timeout");
+        var returnMembers=returnSnap.exists?(returnSnap.data().members||[]):[];
+        if(!returnSnap.exists||returnMembers.indexOf(UID)<0)throw new Error("return_room_membership_missing");
+        sset("room",returnRoom);
+        enterRoom(returnRoom,returnMembers);
+        showBlockRoom();window.scrollTo({top:0,behavior:"instant"});roomMsg("");
+      }catch(returnError){
+        console.error("Telegram room return failed",returnError);
+        showLobby();roomMsg("Не удалось автоматически открыть комнату. Войдите по её коду.");
+      }
+    })();
+    return;
+  }
   var incomingRoom="";
   try{var inviteParams=new URLSearchParams(location.search);incomingRoom=inviteParams.get("room")||inviteParams.get("r")||"";if(!incomingRoom){var carried=inviteParams.get("v")||"";var carriedMatch=carried.match(/^room-([A-Za-z0-9-]+)$/i);if(carriedMatch)incomingRoom=carriedMatch[1]}if(!incomingRoom){var pathMatch=location.pathname.match(/\/room\/([A-Za-z0-9-]+)\/?$/);if(pathMatch)incomingRoom=decodeURIComponent(pathMatch[1])}}catch(e){}
   if(incomingRoom){
