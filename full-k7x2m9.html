@@ -1638,13 +1638,20 @@ function startTelegramBotFlow(){
       telegramWindow.document.close();
     }
   }catch(e){telegramWindow=null}
-  /* Сохраняем режим и позицию игры на случай, если Android/iOS вернёт пользователя
-     из Telegram через полную перезагрузку страницы или повторное открытие PWA. */
+  /* Формируем отдельный адрес возврата для каждого режима.
+     Локальный режим очищает любые старые параметры парной комнаты. */
+  var c=currentTelegramRoomCode(),returnUrl=new URL(location.href);
+  if(!c){
+    ["room","r","invite","transfer","returnRoom"].forEach(function(key){returnUrl.searchParams.delete(key)});
+    if(/^room-/i.test(returnUrl.searchParams.get("v")||""))returnUrl.searchParams.delete("v");
+  }
+  /* Сохраняем режим и позицию игры на случай полной перезагрузки после Telegram. */
   try{
+    var returnPath=returnUrl.pathname+returnUrl.search+returnUrl.hash;
     var returnState={
-      mode:MODE||"local",roomCode:(ROOM&&MODE==="room")?ROOM.id:"",
+      mode:MODE||"local",roomCode:c||"",
       block:Number(blk)||1,index:Number(i)||0,
-      url:location.href,pathname:location.pathname+location.search+location.hash,
+      url:returnUrl.toString(),pathname:returnPath,
       startedAt:Date.now()
     };
     var returnJson=JSON.stringify(returnState);
@@ -1653,7 +1660,7 @@ function startTelegramBotFlow(){
   }catch(e){}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
-  (async function(){var c=currentTelegramRoomCode();var returnUrl=new URL(location.href);if(c){var issued=await roomInviteApi("/api/room-transfer/create",{roomCode:c},true);if(!issued||issued.ok!==true||!issued.transferToken)throw new Error("Не удалось подготовить возврат в комнату. Попробуйте ещё раз.");returnUrl.searchParams.set("room",c);returnUrl.searchParams.set("transfer",issued.transferToken);returnUrl.searchParams.delete("invite");returnUrl.searchParams.delete("returnRoom");returnUrl.searchParams.set("v","room-"+c);}return telegramApi("/api/telegram/start",{roomCode:c,returnUrl:returnUrl.toString()})})().then(function(data){
+  (async function(){if(c){var issued=await roomInviteApi("/api/room-transfer/create",{roomCode:c},true);if(!issued||issued.ok!==true||!issued.transferToken)throw new Error("Не удалось подготовить возврат в комнату. Попробуйте ещё раз.");returnUrl.searchParams.set("room",c);returnUrl.searchParams.set("transfer",issued.transferToken);returnUrl.searchParams.delete("invite");returnUrl.searchParams.delete("returnRoom");returnUrl.searchParams.set("v","room-"+c);}return telegramApi("/api/telegram/start",{roomCode:c,returnUrl:returnUrl.toString()})})().then(function(data){
     if(!data||!data.botUrl||!data.sessionId)throw new Error("telegram_start_response_incomplete");
     try{sessionStorage.setItem("kp_pending_telegram_session",JSON.stringify({sessionId:data.sessionId,startedAt:Date.now()}))}catch(e){}
     button.textContent="Ожидаем подтверждение…";
@@ -2082,9 +2089,25 @@ function saveJourneyPosition(){
   if(!MODE||blk<1||blk>7)return;
   try{localStorage.setItem(journeyPositionKey(MODE),JSON.stringify({block:blk,index:i,updatedAt:Date.now()}))}catch(e){}
 }
+function clearLocalRoomContextFromUrl(){
+  /* Локальная игра не должна наследовать room/invite от предыдущего парного сценария. */
+  try{
+    var cleanUrl=new URL(location.href);
+    ["room","r","invite","transfer","returnRoom"].forEach(function(key){cleanUrl.searchParams.delete(key)});
+    if(/^room-/i.test(cleanUrl.searchParams.get("v")||""))cleanUrl.searchParams.delete("v");
+    history.replaceState(history.state,"",cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);
+    ["naedine_invite_room","naedine_previous_room","naedine_reload_room"].forEach(function(key){sessionStorage.removeItem(key)});
+  }catch(e){}
+}
 function startGame(mode,resume){
   MODE=mode;
-  if(mode!=="room"){FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];[3,4,5,6,7].forEach(function(n){B[n]=[]});try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}}if(mode!=="room")authP.then(restoreTelegramAccess).catch(function(){});
+  if(mode!=="room"){
+    clearLocalRoomContextFromUrl();
+    if(ROOM){try{stopListen()}catch(e){}ROOM=null;}
+    FULL=false;BLOCKS=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18];[3,4,5,6,7].forEach(function(n){B[n]=[]});
+    try{localStorage.removeItem("kp_full_access");localStorage.removeItem("kp_cached_protected_questions")}catch(e){}
+    authP.then(restoreTelegramAccess).catch(function(){});
+  }
   var roomActions=el("roomActions");if(roomActions)roomActions.style.display="";var roomShare=el("roomShareAgain");if(roomShare)roomShare.style.display=mode==="room"?"":"none";
   el("lobby").style.display="none";el("game").style.display="";
   el("roombar").style.display=mode==="room"?"":"none";
