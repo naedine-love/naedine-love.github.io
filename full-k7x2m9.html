@@ -1945,6 +1945,8 @@ async function joinRoomByCode(rawCode){
 }
 el("rjoin").onclick=function(){joinRoomByCode(el("rcode").value)};
 el("pcont").onclick=async function(){
+  /* A room invitation must never fall through to the stale saved-room action. */
+  try{var inviteNow=new URLSearchParams(location.search);if(inviteNow.get("room")||inviteNow.get("r")||/^room-/.test(inviteNow.get("v")||""))return;}catch(e){}
   saveName();var code=sget("room");
   if(!code){el("controw").style.display="none";roomMsg("Сохранённая комната не найдена.");return}
   roomMsg("Проверяем комнату…");
@@ -2836,6 +2838,38 @@ authP.then(async function(){
     if(!snap.exists||members.indexOf(UID)<0)el("controw").style.display="none";
   }catch(e){console.warn("Saved room check failed:",e);}
 }).catch(function(){showLobby()});
+
+/* iOS Safari can restore an existing tab from its back-forward cache when
+   Telegram hands an invitation to Safari. In that case the startup promise
+   above does not run again; explicitly process the invite on persisted pageshow. */
+window.addEventListener("pageshow",function(event){
+  if(!event||!event.persisted)return;
+  var incoming="";
+  try{
+    var params=new URLSearchParams(location.search);
+    incoming=params.get("room")||params.get("r")||"";
+    if(!incoming){var carried=params.get("v")||"",match=carried.match(/^room-([A-Za-z0-9-]+)$/i);if(match)incoming=match[1]}
+    if(!incoming){var path=location.pathname.match(/^\\/room\\/([A-Za-z0-9-]+)\\/?$/);if(path)incoming=path[1]}
+  }catch(e){}
+  if(!incoming)return;
+  incoming=String(incoming).trim().toUpperCase();
+  if(ROOM&&ROOM.id===incoming&&MODE==="room")return;
+  try{sset("room",incoming);sessionStorage.setItem("naedine_invite_room",incoming)}catch(e){}
+  showLobby();
+  el("controw").style.display="none";
+  roomMsg("Открываем вашу комнату…");
+  joinRoomByCode(incoming).then(function(joined){
+    if(joined&&ROOM&&ROOM.id===incoming){
+      try{sessionStorage.removeItem("naedine_invite_room")}catch(e){}
+      showBlockRoom();window.scrollTo({top:0,behavior:"instant"});roomMsg("");
+    }else{
+      showLobby();
+      roomMsg("Не удалось открыть приглашённую комнату. Проверьте ссылку или попросите отправить новое приглашение.");
+    }
+  }).catch(function(e){
+    showLobby();roomMsg(errText(e));
+  });
+});
 
 // ===== Naedine reliability & requested UX fixes (v2026-11-26) =====
 (function(){
