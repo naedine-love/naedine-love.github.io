@@ -1641,7 +1641,7 @@ function startTelegramBotFlow(){
   }catch(e){}
   button.disabled=true;button.textContent="Открываем Telegram…";
   note.textContent="Готовим переход к боту. После подписки вернитесь сюда — проверка продолжится автоматически.";
-  telegramApi("/api/telegram/start",{roomCode:currentTelegramRoomCode()}).then(function(data){
+  telegramApi("/api/telegram/start",{roomCode:currentTelegramRoomCode(),returnUrl:location.href}).then(function(data){
     if(!data||!data.botUrl||!data.sessionId)throw new Error("telegram_start_response_incomplete");
     try{sessionStorage.setItem("kp_pending_telegram_session",JSON.stringify({sessionId:data.sessionId,startedAt:Date.now()}))}catch(e){}
     button.textContent="Ожидаем подтверждение…";
